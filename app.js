@@ -1128,13 +1128,16 @@ function pagePlayer(id){
   const trophies=Object.keys(awc).length?`<section class="block"><div class="block-head"><h2>Awards</h2><span class="count">${aw.length}</span></div><div class="pp-aw">${Object.entries(awc).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0],"fr")).map(([n,c])=>`<span class="pp-awc">${esc(n)}${c>1?` <b>×${c}</b>`:""}</span>`).join("")}</div></section>`:"";
   const hb=hostedBy(p);
   const host=hb.orgs.length?`<section class="block"><div class="block-head"><h2>Host</h2><span class="count">${hb.orgs.length}</span></div><div class="pp-hosts">${hb.orgs.map(o=>{const ss=hb.seasons.filter(x=>x.orgId===o.id);return `<a class="pp-host" href="#org-${esc(o.id)}">${pic(orgLogoVal(o),o.name,"pp-hl")}<span><b>${esc(o.name)}</b><small>${ss.length?esc(rangeLabel(ss)):(FORMATS[o.format]||"ORG")}</small></span></a>`;}).join("")}</div></section>`:"";
+  const rOrd=Array.isArray(p.runOrder)?p.runOrder:[];const rNotes=(p.runNotes&&typeof p.runNotes==="object")?p.runNotes:{};
+  if(rOrd.length){const ri=x=>{const i=rOrd.indexOf(x.s.id);return i<0?1e6:i;};h.sort((a,b)=>ri(a)-ri(b));}
+  const canArrange=mine||S.isAdmin;
   const runs=h.map(({s,c})=>{const o=org(s.orgId)||{};const n=rankedContestants(s).length;const pl=Number(c.place);const mole=isTaupeCast(s,c);const sa=(s.awards||[]).filter(a=>a.playerId===p.id);
     const lg=imgSrc(s.logo||o.logo||orgLogoVal(o));const won=isSeasonWinner(s,c);const med=won?" m1":pl===1?" q1":pl===2?" m2":pl===3?" m3":"";const fb=!mole&&n>1&&pl===n;
-    return `<a class="pc${med}${fb?" fb":""}${mole?" taupe":""}${won?" season-winner":""}" data-fmt="${o.format==="speed"?"speed":"long"}" href="#saison-${esc(s.id)}" title="${esc(fullSeasonName(s))}"${lg&&!med?` data-pc-src="${esc(lg)}"`:""}>
+    return `<a class="pc${med}${fb?" fb":""}${mole?" taupe":""}${won?" season-winner":""}" data-sid="${esc(s.id)}" data-fmt="${o.format==="speed"?"speed":"long"}" href="#saison-${esc(s.id)}" title="${esc(fullSeasonName(s))}"${lg&&!med?` data-pc-src="${esc(lg)}"`:""}>
       <div class="pc-art">${lg?`<img src="${esc(lg)}" alt="" loading="lazy">`:`<span class="pc-ph">${esc(initials(o.name||"?"))}</span>`}
         <div class="pc-rank">${mole?`<b>TAUPE</b>`:pl?`<b>${pl}<sup>${pl===1?"er":"e"}</sup></b>${n?`<i>/ ${n}</i>`:""}`:`<b>—</b>`}</div>${fb?`<span class="pc-tag">First boot</span>`:""}${o.format==="speed"?`<span class="pc-fmt">Speed</span>`:""}</div>
       <p class="pc-org">${esc(o.name||"ORG")} ${esc(seasonShort(s))}</p><p class="pc-t">${esc(s.title||"")}</p>
-      ${mole&&won?`<p class="pc-note">Taupe victorieuse</p>`:mole?`<p class="pc-note">La taupe</p>`:isTaupeOrg(o)&&pl===1&&!won?`<p class="pc-note">Meilleur enquêteur</p>`:c.note?`<p class="pc-note">${esc(c.note)}</p>`:""}${sa.length?`<p class="pc-aw">${sa.map(a=>`<span>${esc(awardLabel(a.name))}</span>`).join("")}</p>`:""}</a>`;}).join("");
+      ${mole&&won?`<p class="pc-note">Taupe victorieuse</p>`:mole?`<p class="pc-note">La taupe</p>`:isTaupeOrg(o)&&pl===1&&!won?`<p class="pc-note">Meilleur enquêteur</p>`:c.note?`<p class="pc-note">${esc(c.note)}</p>`:""}${sa.length?`<p class="pc-aw">${sa.map(a=>`<span>${esc(awardLabel(a.name))}</span>`).join("")}</p>`:""}${rNotes[s.id]?`<p class="pc-my">« ${esc(rNotes[s.id])} »</p>`:""}</a>`;}).join("");
   setTimeout(()=>document.querySelectorAll(".pc[data-pc-src],.pin-card[data-pc-src]").forEach(a=>hueColors(a.dataset.pcSrc,r=>{if(r)a.style.setProperty("--pc",r.t1);})),0);
   const bn=imgSrc(p.banner);const av=avatarOf(p);
   const facts=[pronounsOf(p)&&`<span>${esc(pronounsOf(p))}</span>`,p.discord&&`<span>Discord : <b>${esc(p.discord)}</b></span>`,aliasesOf(p).length&&`<span>aussi « ${aliasesOf(p).map(esc).join(" », « ")} »</span>`,gamesOf(p).length&&`<span>Joue sur : <b>${gamesOf(p).map(g=>GAMES[g]).join(", ")}</b></span>`].filter(Boolean);
@@ -1156,7 +1159,7 @@ function pagePlayer(id){
       return `${withN.length?`<ul class="ph-orgl">${withN.map(o=>`<li><a href="#org-${esc(o.id)}">${pic(orgLogoVal(o),o.name,"pp-hl")}<b>${esc(o.name)}</b></a><span>${esc(notes[o.id])}</span></li>`).join("")}</ul>`:""}${without.length?`<p class="ph-orgs">${without.map(o=>`<a href="#org-${esc(o.id)}" title="${esc(o.name)}">${pic(orgLogoVal(o),o.name,"pp-hl")}<span>${esc(o.name)}</span></a>`).join("")}</p>`:""}`;})()}
   </header>
   ${h.length?pStatsHtml(h,p.id):""}
-  <section class="block"><div class="block-head"><h2>Parcours</h2><span class="count">${h.length}</span></div>
+  <section class="block"><div class="block-head"><h2>Parcours</h2><span class="count">${h.length}</span>${canArrange&&h.length>1?`<span class="actions"><button type="button" class="btn sm" data-act="arrange-runs" data-id="${esc(p.id)}">Organiser mes saisons</button></span>`:""}</div>
   ${h.length?`<div class="pc-grid">${runs}</div>`:`<p class="muted">Ce joueur n'apparaît encore dans aucun casting.</p>`}</section>
   ${trophies}${host}`;
 }
@@ -1463,6 +1466,34 @@ function seasonForm(s,orgId){
 const GAMES={minecraft:"Minecraft",roblox:"Roblox"};
 function gamesOf(p){return (Array.isArray(p&&p.games)?p.games:[]).filter(g=>GAMES[g]);}
 function sortMyOrgs(p,list){const ord=Array.isArray(p&&p.orgOrder)?p.orgOrder:[];if(!ord.length)return list;const r=id=>{const i=ord.indexOf(id);return i<0?1e6:i;};return [...list].sort((a,b)=>r(a.id)-r(b.id));}
+/* Profil : réorganiser ses saisons (glisser-déposer ou flèches) et ajouter un commentaire sur chacune */
+function arrangeRuns(id){const p=player(id)||(S.allPlayers||[]).find(x=>x.id===id);const grid=document.querySelector(".pc-grid");if(!p||!grid||grid.classList.contains("arranging"))return;
+  const notes=(p.runNotes&&typeof p.runNotes==="object")?p.runNotes:{};
+  grid.classList.add("arranging");
+  [...grid.querySelectorAll(":scope > a.pc")].forEach(a=>{a.hidden=false;const w=document.createElement("div");w.className="pc-w";w.draggable=true;w.dataset.sid=a.dataset.sid;a.replaceWith(w);w.appendChild(a);a.setAttribute("tabindex","-1");
+    const note=a.querySelector(".pc-my");if(note)note.remove();
+    const c=document.createElement("div");c.className="pc-ctl";
+    c.innerHTML=`<span class="pc-mv"><button type="button" class="btn sm" data-mv="-1" aria-label="Déplacer vers la gauche">←</button><button type="button" class="btn sm" data-mv="1" aria-label="Déplacer vers la droite">→</button></span><textarea rows="2" maxlength="160" placeholder="Ton commentaire (facultatif)" aria-label="Commentaire sur cette saison">${esc(notes[w.dataset.sid]||"")}</textarea>`;
+    w.appendChild(c);});
+  const bar=document.createElement("div");bar.className="pc-bar";
+  bar.innerHTML=`<span>Glisse les cartes pour changer l'ordre, ou utilise les flèches. Tu peux ajouter un commentaire sous chaque saison.</span><span class="pc-bar-b"><button type="button" class="btn" data-ra="reset">Ordre d'origine</button><button type="button" class="btn" data-ra="cancel">Annuler</button><button type="button" class="btn primary" data-ra="save">Enregistrer</button></span>`;
+  grid.before(bar);
+  let drag=null;
+  const stop=e=>{if(e.target.closest("a.pc")){e.preventDefault();}};
+  grid.addEventListener("click",e=>{stop(e);const b=e.target.closest("[data-mv]");if(!b)return;const w=b.closest(".pc-w");
+    if(b.dataset.mv==="-1"&&w.previousElementSibling)grid.insertBefore(w,w.previousElementSibling);
+    if(b.dataset.mv==="1"&&w.nextElementSibling)grid.insertBefore(w.nextElementSibling,w);b.focus();});
+  grid.addEventListener("dragstart",e=>{const w=e.target.closest(".pc-w");if(!w||e.target.closest("textarea"))return;drag=w;w.classList.add("dragging");e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",w.dataset.sid);}catch(x){}});
+  grid.addEventListener("dragend",()=>{if(drag)drag.classList.remove("dragging");drag=null;});
+  grid.addEventListener("dragover",e=>{if(!drag)return;e.preventDefault();const w=e.target.closest(".pc-w");if(!w||w===drag)return;const r=w.getBoundingClientRect();const after=(e.clientX-r.left)>r.width/2;grid.insertBefore(drag,after?w.nextSibling:w);});
+  const done=()=>render();
+  bar.addEventListener("click",async e=>{const b=e.target.closest("[data-ra]");if(!b)return;
+    if(b.dataset.ra==="cancel")return done();
+    if(b.dataset.ra==="reset"){if(!confirm("Revenir à l'ordre d'origine (les commentaires sont gardés) ?"))return;await db.doc("players/"+id).update({runOrder:[],updatedAt:nowIso()});toast("Ordre d'origine rétabli.");return done();}
+    const order=[...grid.querySelectorAll(".pc-w")].map(w=>w.dataset.sid);
+    const rn={};grid.querySelectorAll(".pc-w").forEach(w=>{const v=w.querySelector("textarea").value.replace(/\s+/g," ").trim().slice(0,160);if(v)rn[w.dataset.sid]=v;});
+    b.disabled=true;try{await db.doc("players/"+id).update({runOrder:order,runNotes:rn,updatedAt:nowIso()});toast("Parcours enregistré.");done();}catch(err){b.disabled=false;toast("Enregistrement impossible : "+errMsg(err),true);}});
+}
 function playerForm(p,own){
   const isNew=!p;p=p||{};
   if(isNew&&own){const pr=S.profile||{};p={pseudo:pr.discord_name||"",discord:pr.discord_name||"",ownerUid:S.me};}
@@ -2959,7 +2990,7 @@ document.addEventListener("click",e=>{
   if(!b){const tr=e.target.closest("tr[data-href]");if(tr&&!e.target.closest("a"))location.hash=tr.dataset.href.slice(1);return;}
   const id=b.dataset.id;
   const A={
-    "new-org":()=>orgForm(),"season-hosts":()=>seasonHostsForm(id),"reorder-seasons":()=>startReorder(id),"claim-org":()=>{if(!S.me){login();return;}TK.kind="host";TK.org=id||"";TK.err="";if(routeStr()==="contribuer")render();else location.hash="contribuer";},"pic-org":()=>picForm("org",org(id)),"pic-player":()=>picForm("player",player(id)),"frame-banner":()=>frameEditor(player(id),"banner"),"edit-banner":()=>{playerForm(player(id));setTimeout(()=>{const z=document.querySelector('[data-drop="banner"]');if(z)z.scrollIntoView({block:"center"});},120);},"frame-avatar":()=>frameEditor(player(id),"avatar"),"pic-season":()=>picForm("season",season(id)),"edit-org":()=>orgForm(org(id)),"del-org":()=>delOrg(id),
+    "new-org":()=>orgForm(),"season-hosts":()=>seasonHostsForm(id),"arrange-runs":()=>arrangeRuns(id),"reorder-seasons":()=>startReorder(id),"claim-org":()=>{if(!S.me){login();return;}TK.kind="host";TK.org=id||"";TK.err="";if(routeStr()==="contribuer")render();else location.hash="contribuer";},"pic-org":()=>picForm("org",org(id)),"pic-player":()=>picForm("player",player(id)),"frame-banner":()=>frameEditor(player(id),"banner"),"edit-banner":()=>{playerForm(player(id));setTimeout(()=>{const z=document.querySelector('[data-drop="banner"]');if(z)z.scrollIntoView({block:"center"});},120);},"frame-avatar":()=>frameEditor(player(id),"avatar"),"pic-season":()=>picForm("season",season(id)),"edit-org":()=>orgForm(org(id)),"del-org":()=>delOrg(id),
     "new-season":()=>seasonForm(null,b.dataset.org),"edit-season":()=>seasonForm(season(id)),"del-season":()=>delSeason(id),
     "cast":()=>castEditor(season(id)),"tierlist":()=>tierList(season(id)),"optimize-images":()=>optimizeImages(),"export-all":async()=>{try{await exportAll();toast("Sauvegarde téléchargée");}catch(e){toast(errMsg(e),true);}},"slooks":()=>seasonLooksEditor(season(id)),"awards":()=>awardsEditor(season(id)),
     "filter":()=>{S.f[b.dataset.k]=b.dataset.v;render();},"opal":()=>{S.f.opal=b.dataset.v;render();},"votes":()=>votesEditor(season(id)),

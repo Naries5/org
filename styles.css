@@ -1445,3 +1445,13 @@ html[data-vt="back"]::view-transition-new(root){animation:vt-in-l .42s var(--eas
 .myorgs .mo-n{display:inline-flex;align-items:center;gap:8px;min-width:0}.myorgs .mo-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .myorgs .mo-b{display:flex;gap:4px}.myorgs input{grid-column:1/-1}
 @media (max-width:640px){.ph-orgl{margin-left:12px;margin-right:12px}.ph-orgl li{grid-template-columns:1fr}}
+
+/* Parcours : commentaire du joueur et mode « Organiser mes saisons » */
+.pc-my{margin:6px 0 0;color:var(--muted);font-style:italic;font-size:.9rem;line-height:1.35}
+.pc-bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 14px;margin:0 0 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);position:sticky;top:70px;z-index:5}
+.pc-bar>span:first-child{color:var(--muted);font-size:.92rem}.pc-bar-b{display:flex;gap:8px;flex-wrap:wrap}
+.pc-grid.arranging>.pc-w{display:flex;flex-direction:column;gap:8px;cursor:grab;border-radius:10px;padding:6px;outline:1px dashed var(--line);animation:none!important}
+.pc-grid.arranging>.pc-w.dragging{opacity:.4}
+.pc-grid.arranging a.pc{pointer-events:none}
+.pc-ctl{display:flex;flex-direction:column;gap:6px}.pc-mv{display:flex;gap:6px}.pc-mv .btn{flex:1}
+.pc-ctl textarea{width:100%;box-sizing:border-box;font:inherit;font-size:.9rem;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical;cursor:text}
