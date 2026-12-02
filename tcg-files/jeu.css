@@ -679,3 +679,10 @@ h1,h2,h3{font-weight:700;letter-spacing:.005em}
   .packs .pack.small .lbl{font-size:.68rem;bottom:16px}.packs .pack.small .top{display:none}
   .tabs a span{font-size:.62rem}
 }
+
+/* Bouton de retour au wiki, toujours visible en haut à gauche */
+.hud .wiki{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:16px 5px 16px 5px;border:2px solid #000;
+  background:linear-gradient(180deg,#f6ecc8,#e4d29d);color:#1d2a1f;font-family:var(--disp);font-weight:700;font-size:1rem;text-decoration:none;box-shadow:0 3px 0 #000}
+.hud .wiki:hover{filter:brightness(1.06)}
+.hud .wiki:active{transform:translateY(2px);box-shadow:0 1px 0 #000}
+@media (max-width:520px){.hud{gap:8px;padding:0 10px}.hud .wiki{padding:0 10px;font-size:.92rem}.hud .me b{max-width:22vw}.chip{padding:0 9px 0 6px}}
