@@ -104,6 +104,8 @@ create table if not exists public.tcg2_players (
 
 -- force_r : rareté garantie au prochain booster (outil de test des admins).
 alter table public.tcg2_players add column if not exists force_r text;
+-- gift_at : cadeau d'ouverture reçu (20 boosters et un Sceau mythique, une fois par joueur).
+alter table public.tcg2_players add column if not exists gift_at timestamptz;
 
 create table if not exists public.tcg2_owned (
   user_id uuid not null references public.tcg2_players(user_id) on delete cascade,
@@ -366,7 +368,7 @@ begin
     ('u2500','2 500 cartes différentes','uniq',2500,2000,false), ('u5000','5 000 cartes différentes','uniq',5000,4000,false),
     ('fE','Première épique','fE',1,40,false), ('fL','Première légendaire','fL',1,150,false), ('fM','Première mythique','fM',1,600,false), ('fS','Shiny !','fS',1,1000,false),
     ('s1','Saison complète','se',1,100,false), ('s10','Dix saisons complètes','se',10,600,true), ('s25','Saisonnier','se',25,1200,true),
-    ('p1','Fan numéro un','pl',1,150,false), ('org1','Toute une ORG','og',1,800,true),
+    ('p1','Fan numéro un','pl',1,150,false), ('org1','Toute une ORG','og',1,800,false),
     ('r100','Recycleur','recycled',100,100,false), ('r1000','Grand ménage','recycled',1000,500,false),
     ('x1','Maudit','x1',1,150,false), ('xall','Inventaire complet','xall',1,800,true), ('pigeon','Victime du marketing','troll',5,50,false),
     ('me1','C''est moi !','me1',1,250,false), ('tr1','Premier échange','trades',1,100,false), ('tr10','Bon commerçant','trades',10,400,true),
@@ -403,7 +405,13 @@ begin
   p := tcg2x.me();
   select * into i from tcg2x.ident(p.user_id);
   update tcg2_players set name = i.name, avatar = i.avatar where user_id = p.user_id and (name, avatar) is distinct from (i.name, i.avatar);
-  ev := tcg2x.grant(p.user_id);
+  ev := '[]'::jsonb;
+  -- Cadeau d'ouverture : 20 boosters dans la réserve et un Sceau mythique, une seule fois.
+  if p.gift_at is null then
+    update tcg2_players set gift_at = now(), stock = greatest(stock, 20), sceau = sceau + 1 where user_id = p.user_id;
+    ev := ev || jsonb_build_object('t','gift','boosters',20,'sceau',1);
+  end if;
+  ev := ev || tcg2x.grant(p.user_id);
   return jsonb_build_object('state', tcg2x.state(p.user_id), 'events', ev);
 end $$;
 
@@ -510,14 +518,16 @@ end $$;
 
 -- Récompense d'un album complété (saison « se », joueur « pl », ORG « og »).
 create or replace function public.tcg2_album(kind text, id text) returns jsonb language plpgsql security definer set search_path = public as $$
-declare p tcg2_players; tot int; have int; rw int; sc boolean := kind = 'og'; ev jsonb;
+declare p tcg2_players; tot int; have int; rw int; sc boolean; ev jsonb;
 begin
   p := tcg2x.me();
   if kind not in ('se','pl','og') then raise exception 'Album inconnu.'; end if;
   if p.albums ? (kind || ':' || id) then raise exception 'Récompense déjà récupérée.'; end if;
   select count(*), count(o.k) into tot, have from tcg2_cards c left join tcg2_owned o on o.user_id = p.user_id and o.k = c.k
   where c.active and c.r <> 'S' and case kind when 'se' then c.season_id when 'pl' then c.player_id else c.org_id end = id;
-  if tot < 5 then raise exception 'Cet album est trop petit pour une récompense.'; end if;
+  if tot < 5 then raise exception 'Cet album est trop petit pour une récompense (5 cartes minimum).'; end if;
+  -- Sceau mythique seulement pour l'album d'une ORG d'au moins 100 cartes.
+  sc := kind = 'og' and tot >= 100;
   if have < tot then raise exception 'Album incomplet : % / %.', have, tot; end if;
   rw := least(case kind when 'se' then 400 when 'pl' then 600 else 2000 end,
               round((case kind when 'se' then 5 when 'pl' then 10 else 4 end) * tot / 5.0) * 5);

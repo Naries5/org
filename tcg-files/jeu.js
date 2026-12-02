@@ -99,6 +99,7 @@ function events(ev) {
     else if (e.t === "ach") { toast(`Succès : ${e.name} · +${e.coins}${e.sceau ? " et un Sceau mythique" : ""}`, "big"); SFX.ach(); }
     else if (e.t === "daily") { toast(`Jour ${e.day}/7 : +${e.coins} coquillages${e.gold ? " et un booster doré" : ""}`); SFX.coin(); }
     else if (e.t === "recycle") { toast(`${plural(e.n, "doublon")} recyclé${e.n > 1 ? "s" : ""} : +${nf(e.coins)} coquillages`); SFX.coin(); }
+    else if (e.t === "gift") { toast(`Cadeau d'ouverture : ${e.boosters} boosters et un Sceau mythique !`, "big"); SFX.ach(); }
     else if (e.t === "album") { toast(`Album complété : +${nf(e.coins)} coquillages${e.sceau ? " et un Sceau mythique" : ""}`, "big"); SFX.ach(); }
   });
 }
@@ -133,7 +134,8 @@ function albumInfo(kind, id) {
   const tot = keys.length, per = { se: 5, pl: 10, og: 4 }[kind], cap = { se: 400, pl: 600, og: 2000 }[kind];
   const reward = tot >= 5 ? Math.min(cap, Math.round(per * tot / 5) * 5) : 0;
   const claimed = !!(ST && ST.albums && ST.albums[kind + ":" + id]);
-  return { kind, id, keys, have, tot, title, logo, sub, reward, claimed, full: tot > 0 && have === tot };
+  const sceau = kind === "og" && tot >= 100;
+  return { kind, id, keys, have, tot, title, logo, sub, reward, claimed, sceau, full: tot > 0 && have === tot };
 }
 
 /* ---------- Cartes ---------- */
@@ -184,7 +186,7 @@ document.addEventListener("pointermove", e => {
 /* ---------- Navigation ---------- */
 const page = () => (location.hash.slice(1).split("/")[0] || "camp");
 const V = () => $("#view");
-const PAGES = { camp: renderCamp, collection: renderCollection, encyclopedie: renderCollection, albums: renderAlbums, album: renderAlbum, echanges: renderTrades, marche: renderMarket,
+const PAGES = { amis: renderFriends, camp: renderCamp, collection: renderCollection, encyclopedie: renderCollection, albums: renderAlbums, album: renderAlbum, echanges: renderTrades, marche: renderMarket,
   missions: renderMissions, succes: renderAch, classement: renderBoard, profil: renderProfile, joueur: renderProfile, admin: renderAdmin, boutique: renderShop };
 const TABOF = { encyclopedie: "collection", album: "albums", missions: "camp", succes: "camp", classement: "camp", profil: "camp", joueur: "camp", boutique: "camp" };
 async function route() {
@@ -303,36 +305,79 @@ async function escalate(ov, pk, top) {
     ov.appendChild(w); petals(ov, "S", 90); await wait(1500); w.remove();
   } else if (RI(top) >= 3) { petals(ov, top, RI(top) >= 5 ? 50 : RI(top) >= 4 ? 30 : 14); await wait(250); }
 }
+// Indices façon « walkout » (FUT) pour les légendaires et mieux : le type, puis une stat, puis une autre, puis l'image… et enfin la carte.
+function walkoutClues(c) {
+  const d = c.d || {};
+  if (c.t === "J") return [c.r === "S" ? "Joueur · Secrète" : "Joueur", plural(d.p, "saison"), d.w ? plural(d.w, "victoire") : d.b ? `Meilleure place : ${placeTxt(d.b)}` : plural(d.o || 1, "ORG")];
+  if (c.t === "O") return ["Carte ORG", plural(d.ns, "saison"), d.f === "speed" ? "Format speed" : "Format long"];
+  if (c.t === "R") return ["Carte saison", d.o || "", d.c ? plural(d.c, "joueur") : d.y || ""];
+  if (c.t === "P") return ["Parcours", d.s || "", d.dq ? "Disqualifié" : d.pl ? `${placeTxt(d.pl)} sur ${d.c}` : "Participation"];
+  return ["Carte spéciale", d.ty || "", ""];
+}
+async function walkout(ov, x, isSkip) {
+  const c = x.c, clues = walkoutClues(c).filter(Boolean), d = c.d || {};
+  const art = c.art || d.a || (d.l || "");
+  const w = document.createElement("div"); w.className = "wo"; w.style.setProperty("--wc", `var(--r-${c.r})`);
+  w.innerHTML = `<div class="wo-r">${gem(c.r)} ${RAR[c.r]}</div><div class="wo-list"></div><div class="wo-pic">${art ? `<img src="${esc(src(art))}" alt="" onerror="this.remove()">` : c.t === "X" && SPX[c.k.slice(2)] ? specialSvg(SPX[c.k.slice(2)]) : ""}</div>`;
+  ov.appendChild(w); ov.classList.add("walk");
+  const list = $(".wo-list", w);
+  const pause = ms => new Promise(r => { const t = setTimeout(r, ms); isSkip.fn = () => { clearTimeout(t); r(); }; });
+  SFX.step(3); await pause(500);
+  for (let i = 0; i < clues.length && !isSkip.on; i++) {
+    const el = document.createElement("div"); el.className = "woc"; el.textContent = clues[i]; list.appendChild(el); SFX.step(3 + i); await pause(750);
+  }
+  if (!isSkip.on) { w.classList.add("pic"); SFX.step(6); await pause(800); }
+  w.classList.add("out"); ov.classList.remove("walk"); setTimeout(() => w.remove(), 400); isSkip.fn = null;
+}
 async function reveal(ov, cards, kind) {
   // Les cartes sont posées face cachée ; on les retourne une à une, la plus rare en dernier.
   cards.sort((a, b) => RI(a.c.r) - RI(b.c.r));
   ov.classList.remove("lit", "secret", "quake"); ov.dataset.lv = "";
-  ov.innerHTML = `<i class="aura"></i><i class="flash"></i><i class="glow"></i><div class="prog">${cards.length > 10 ? `<b class="pc">1 / ${cards.length}</b>` : cards.map(() => "<i></i>").join("")}</div><div class="rword"></div>
+  const hasEpic = cards.some(x => RI(x.c.r) >= 3);
+  ov.innerHTML = `<i class="aura"></i><i class="flash"></i><i class="glow"></i><div class="prog">${cards.length > 10 ? `<b class="pc">0 / ${cards.length}</b>` : cards.map(() => "<i></i>").join("")}</div><div class="rword"></div>
     <div class="stack">${cards.map((x, i) => `<div class="s r-${x.c.r}${i ? "" : " cur"}" style="z-index:${200 - i};--rg:var(--r-${x.c.r})"><div class="flip">${BACK}<div class="face">${cardHTML(x.c, { tilt: true })}${x.isNew ? `<span class="new">Nouvelle</span>` : ""}</div></div></div>`).join("")}</div>
-    <button class="btn wood sm skip" type="button">Tout voir</button><p class="hint">Touche pour retourner</p>`;
-  const els = $$(".stack .s", ov), prog = $$(".prog i", ov), word = $(".rword", ov), glow = $(".glow", ov), hint = $(".hint", ov);
-  let i = 0, flipped = false, done = false;
+    <div class="skips">${hasEpic ? `<button class="btn wood sm" type="button" data-skip="epic">Passer jusqu'à l'épique</button>` : ""}<button class="btn wood sm" type="button" data-skip="all">Tout voir</button></div>
+    <p class="hint">Touche ou fais glisser la carte</p>`;
+  const els = $$(".stack .s", ov), prog = $$(".prog i", ov), word = $(".rword", ov), glow = $(".glow", ov), hint = $(".hint", ov), stack = $(".stack", ov);
+  let i = 0, flipped = false, done = false, busy = false; const wskip = { on: false, fn: null };
   const finish = () => { if (done) return; done = true; recap(ov, cards, kind); };
-  $(".skip", ov).onclick = e => { e.stopPropagation(); finish(); };
-  const step = () => {
-    if (done) return;
-    const x = cards[i], el = els[i];
-    if (!flipped) {
-      flipped = true; el.querySelector(".flip").classList.add("on"); if (prog[i]) prog[i].classList.add("on"); const pc = $(".prog .pc", ov); if (pc) pc.textContent = `${i + 1} / ${cards.length}`; SFX.flip();
-      const lv = RI(x.c.r); setTimeout(() => SFX.reveal(x.c.r), 120);
-      word.classList.remove("go"); glow.classList.remove("go");
-      ov.style.setProperty("--aura", `var(--r-${x.c.r})`); ov.classList.toggle("lit", lv >= 2); ov.classList.toggle("secret", x.c.r === "S");
-      if (lv >= 3) { ov.style.setProperty("--rc", `var(--r-${x.c.r})`); word.textContent = RAR[x.c.r].toUpperCase(); void word.offsetWidth; word.classList.add("go"); glow.classList.add("go"); }
-      if (lv >= 3 && !reduced()) petals(ov, x.c.r, lv >= 5 ? 46 : lv >= 4 ? 30 : 16);
-      if (lv >= 4) { const f = $(".flash", ov); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); ov.classList.remove("quake"); void ov.offsetWidth; ov.classList.add("quake"); }
-      hint.textContent = i < cards.length - 1 ? "Touche pour la carte suivante" : "Touche pour voir le résumé";
-    } else {
-      el.classList.add("gone"); el.classList.remove("cur"); SFX.swipe(); i++; flipped = false; if (els[i]) els[i].classList.add("cur"); word.classList.remove("go"); glow.classList.remove("go");
-      if (i >= cards.length) { setTimeout(finish, 250); return; }
-      hint.textContent = "Touche pour retourner";
-    }
+  const flip = async () => {
+    const x = cards[i], el = els[i], lv = RI(x.c.r);
+    if (lv >= 4 && !reduced()) { busy = true; wskip.on = false; await walkout(ov, x, wskip); busy = false; if (done) return; }
+    flipped = true; el.querySelector(".flip").classList.add("on"); if (prog[i]) prog[i].classList.add("on"); const pc = $(".prog .pc", ov); if (pc) pc.textContent = `${i + 1} / ${cards.length}`; SFX.flip();
+    setTimeout(() => SFX.reveal(x.c.r), 120);
+    word.classList.remove("go"); glow.classList.remove("go");
+    ov.style.setProperty("--aura", `var(--r-${x.c.r})`); ov.classList.toggle("lit", lv >= 2); ov.classList.toggle("secret", x.c.r === "S");
+    if (lv >= 3) { ov.style.setProperty("--rc", `var(--r-${x.c.r})`); word.textContent = RAR[x.c.r].toUpperCase(); void word.offsetWidth; word.classList.add("go"); glow.classList.add("go"); }
+    if (lv >= 3 && !reduced()) petals(ov, x.c.r, lv >= 5 ? 46 : lv >= 4 ? 30 : 16);
+    if (lv >= 4) { const f = $(".flash", ov); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); ov.classList.remove("quake"); void ov.offsetWidth; ov.classList.add("quake"); }
+    hint.textContent = i < cards.length - 1 ? "Touche ou fais glisser pour la suivante" : "Touche pour voir le résumé";
+    const ep = $('[data-skip="epic"]', ov); if (ep && !cards.slice(i + 1).some(y => RI(y.c.r) >= 3)) ep.remove();
   };
-  ov.onclick = e => { if (e.target.closest(".skip")) return; step(); };
+  const next = dir => {
+    const el = els[i]; el.style.transition = ""; el.style.transform = `translateX(${dir < 0 ? -130 : 130}%) rotate(${dir < 0 ? -18 : 18}deg)`; el.style.opacity = "0"; el.style.pointerEvents = "none";
+    el.classList.remove("cur"); SFX.swipe(); i++; flipped = false; if (els[i]) els[i].classList.add("cur"); word.classList.remove("go"); glow.classList.remove("go");
+    if (i >= cards.length) { setTimeout(finish, 250); return; }
+    hint.textContent = "Touche ou fais glisser la carte";
+  };
+  const step = dir => { if (done || busy) return; if (!flipped) flip(); else next(dir || 1); };
+  // Passer : tout de suite au résumé, ou jusqu'à la prochaine épique (ou mieux)
+  $$("[data-skip]", ov).forEach(b => b.onclick = e => { e.stopPropagation();
+    if (b.dataset.skip === "all") { wskip.on = true; if (wskip.fn) wskip.fn(); finish(); return; }
+    if (busy) return;
+    while (i < cards.length && RI(cards[i].c.r) < 3) { const el = els[i]; el.querySelector(".flip").classList.add("on"); if (prog[i]) prog[i].classList.add("on"); el.classList.add("gone"); el.classList.remove("cur"); i++; }
+    flipped = false; if (els[i]) els[i].classList.add("cur"); b.remove(); SFX.swipe();
+    const pc = $(".prog .pc", ov); if (pc) pc.textContent = `${i} / ${cards.length}`;
+    if (i >= cards.length) finish(); });
+  // Glisser la carte de gauche à droite
+  let sx = null, dx = 0, moved = false;
+  stack.addEventListener("pointerdown", e => { if (busy || done) return; sx = e.clientX; dx = 0; moved = false; const el = els[i]; if (el) el.style.transition = "none"; try { stack.setPointerCapture(e.pointerId); } catch (_) {} });
+  stack.addEventListener("pointermove", e => { if (sx == null) return; dx = e.clientX - sx; if (Math.abs(dx) > 6) moved = true; const el = els[i]; if (el && moved) el.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; });
+  const up = () => { if (sx == null) return; const el = els[i]; sx = null; if (!el) return;
+    if (moved && Math.abs(dx) > 70) { if (flipped) next(Math.sign(dx)); else { el.style.transition = ""; el.style.transform = ""; flip(); } }
+    else { el.style.transition = ""; el.style.transform = ""; } };
+  stack.addEventListener("pointerup", up); stack.addEventListener("pointercancel", up);
+  ov.onclick = e => { if (e.target.closest(".skips")) return; if (busy) { wskip.on = true; if (wskip.fn) wskip.fn(); return; } if (moved) { moved = false; return; } step(1); };
 }
 function petals(ov, r, n) {
   const p = document.createElement("div"); p.className = "petals";
@@ -491,7 +536,7 @@ async function renderAlbums() {
     .sort((a, b) => (b.full && !b.claimed && b.reward ? 1 : 0) - (a.full && !a.claimed && a.reward ? 1 : 0) || b.have / b.tot - a.have / a.tot || b.tot - a.tot);
   const done = list.filter(a => a.full).length;
   V().innerHTML = `<div class="ptitle"><h1>Albums</h1><span class="sub">${done} complété${done > 1 ? "s" : ""} sur ${list.length}</span></div>
-    <p class="muted" style="margin-top:-6px">Complète un album pour gagner des coquillages. Une ORG complète rapporte aussi un Sceau mythique.</p>
+    <p class="muted" style="margin-top:-6px">Complète un album d'au moins 5 cartes pour gagner des coquillages. Une ORG de 100 cartes ou plus rapporte aussi un Sceau mythique.</p>
     <div class="seg">${[["og", "ORGs"], ["se", "Saisons"], ["pl", "Joueurs"]].map(([k, v]) => `<button data-k="${k}" class="${AK === k ? "on" : ""}">${v}</button>`).join("")}</div>
     <input class="in" id="al-q" placeholder="Chercher un album" value="${esc(AQ)}" style="margin-bottom:14px">
     <div class="albums" id="al-list"></div><div class="more"><button class="btn wood" id="al-more" hidden>Voir plus</button></div>`;
@@ -501,7 +546,7 @@ async function renderAlbums() {
         <span class="sq" style="--h:${hue(a.title)}"><span class="ini">${esc(ini(a.title))}</span>${a.logo ? `<img src="${esc(src(a.logo))}" alt="" loading="lazy" onerror="this.remove()">` : ""}${a.full ? `<span class="done">${claim ? "À cueillir !" : "Complet"}</span>` : ""}</span>
         <b>${esc(a.title)}</b><small>${a.have} / ${a.tot} cartes</small>
         <span class="bar${a.full ? " ok" : ""}"><i style="width:${pct.toFixed(1)}%"></i></span>
-        ${a.reward ? `<small class="rw">${a.claimed ? "Récompense récupérée" : coinHTML(a.reward) + (AK === "og" ? " + un Sceau" : "")}</small>` : ""}</button>`; }).join("") || `<div class="empty"><b>Aucun album</b></div>`;
+        ${a.reward ? `<small class="rw">${a.claimed ? "Récompense récupérée" : coinHTML(a.reward) + (a.sceau ? " + un Sceau" : "")}</small>` : ""}</button>`; }).join("") || `<div class="empty"><b>Aucun album</b></div>`;
     $("#al-more").hidden = l.length <= n;
   };
   draw();
@@ -516,7 +561,7 @@ async function renderAlbum() {
   const claim = a.full && a.reward && !a.claimed;
   V().innerHTML = `<p><a href="#albums" class="small">← Albums</a></p><div class="prof"><span class="av">${a.logo ? `<img src="${esc(src(a.logo))}" alt="" onerror="this.remove()">` : esc(ini(a.title))}</span><div class="grow"><h1>${esc(a.title)}</h1><div class="muted">${esc(a.sub)} ${a.have} / ${a.tot} cartes</div>
     <div class="bar${a.full ? " ok" : ""}" style="margin-top:8px;max-width:380px"><i style="width:${(a.have / a.tot * 100).toFixed(1)}%"></i></div></div>
-    ${claim ? `<button class="btn green" id="al-claim">Récupérer ${nf(a.reward)} coquillages${kind === "og" ? " + un Sceau" : ""}</button>` : a.reward ? `<span class="tag">${a.claimed ? "Récompense récupérée" : `Récompense : ${nf(a.reward)} coquillages${kind === "og" ? " + un Sceau" : ""}`}</span>` : ""}</div>
+    ${claim ? `<button class="btn green" id="al-claim">Récupérer ${nf(a.reward)} coquillages${a.sceau ? " + un Sceau" : ""}</button>` : a.reward ? `<span class="tag">${a.claimed ? "Récompense récupérée" : `Récompense : ${nf(a.reward)} coquillages${a.sceau ? " + un Sceau" : ""}`}</span>` : ""}</div>
     <div class="grid" id="ab-grid">${a.keys.map(k => BY[k]).sort((x, y) => RI(y.r) - RI(x.r) || (x.t > y.t ? 1 : -1)).map(c => `<div class="cell" data-k="${esc(c.k)}">${cardHTML(c, { miss: !OWN[c.k] })}${OWN[c.k] > 1 ? `<span class="cnt">×${OWN[c.k]}</span>` : ""}</div>`).join("")}</div>`;
   $("#ab-grid").onclick = e => { const c = e.target.closest(".cell"); if (c) openCard(c.dataset.k); };
   const b = $("#al-claim"); if (b) b.onclick = async () => { b.disabled = true; if (await act("tcg2_album", { kind, id: a.id })) renderAlbum(); else b.disabled = false; };
@@ -547,7 +592,7 @@ const ACH = [
   ["fE", "Première épique", "Tirer une carte épique", "fE", 1, 40], ["fL", "Première légendaire", "Tirer une carte légendaire", "fL", 1, 150], ["fM", "Première mythique", "Tirer une carte mythique", "fM", 1, 600],
   ["fS", "Shiny !", "Tirer une carte secrète", "fS", 1, 1000, 0, 1],
   ["s1", "Saison complète", "Compléter l'album d'une saison", "se", 1, 100], ["s10", "Dix saisons complètes", "Compléter 10 albums de saison", "se", 10, 600, 1], ["s25", "Saisonnier", "Compléter 25 albums de saison", "se", 25, 1200, 1],
-  ["p1", "Fan numéro un", "Compléter l'album d'un joueur", "pl", 1, 150], ["org1", "Toute une ORG", "Compléter l'album d'une ORG", "og", 1, 800, 1],
+  ["p1", "Fan numéro un", "Compléter l'album d'un joueur", "pl", 1, 150], ["org1", "Toute une ORG", "Compléter l'album d'une ORG", "og", 1, 800],
   ["r100", "Recycleur", "Recycler 100 doublons", "recycled", 100, 100], ["r1000", "Grand ménage", "Recycler 1 000 doublons", "recycled", 1000, 500],
   ["x1", "Maudit", "Tirer la Malédiction du First Boot", "x1", 1, 150], ["xall", "Inventaire complet", "Obtenir toutes les cartes spéciales", "xall", 1, 800, 1],
   ["pigeon", "Victime du marketing", "Essayer d'acheter 5 fois dans la boutique", "troll", 5, 50, 0, 1], ["me1", "C'est moi !", "Obtenir une carte à ton nom", "me1", 1, 250],
@@ -637,6 +682,29 @@ async function renderProfile() {
   $$(".pf-pane .cell").forEach(c => c.onclick = () => openCard(c.dataset.k, { other: !mine }));
   if ($("#pf-snd")) $("#pf-snd").onclick = () => { SFX.set(!SFX.on); renderProfile(); };
   if ($("#pf-trade")) $("#pf-trade").onclick = () => tradeForm({ user_id: id, name: p.name, avatar: p.avatar });
+}
+
+/* ---------- Amis (les amis du site ORG-Central) ---------- */
+async function renderFriends() {
+  V().innerHTML = `<div class="ptitle"><h1>Amis</h1></div><div id="fr"><div class="empty">Chargement…</div></div>`;
+  let rows = [];
+  try { const r = await SB.from("friendships").select("requester,addressee,status").or(`requester.eq.${UID},addressee.eq.${UID}`).eq("status", "accepted"); rows = r.data || []; } catch (e) {}
+  const ids = [...new Set(rows.map(f => f.requester === UID ? f.addressee : f.requester))];
+  let pl = [], pr = [];
+  if (ids.length) {
+    const [a, b] = await Promise.all([SB.from("tcg2_players").select("user_id,name,avatar,uniq,myth,nalb,opened,fortrade,wish,updated_at").in("user_id", ids),
+      SB.from("profiles").select("id,discord_name,avatar_url").in("id", ids)]);
+    pl = a.data || []; pr = b.data || [];
+  }
+  const byP = Object.fromEntries(pl.map(p => [p.user_id, p])), byR = Object.fromEntries(pr.map(p => [p.id, p]));
+  const list = ids.map(id => ({ id, p: byP[id], r: byR[id] || {} })).sort((x, y) => (y.p ? y.p.uniq : -1) - (x.p ? x.p.uniq : -1));
+  const av = (u, n) => `<span class="av">${u ? `<img src="${esc(src(u))}" alt="" loading="lazy" onerror="this.remove()">` : esc(ini(n))}</span>`;
+  $("#fr").innerHTML = list.length ? `<div class="list">${list.map(({ id, p, r }) => { const n = p ? p.name : r.discord_name || "Ami";
+      return `<div class="item">${av(p ? p.avatar : r.avatar_url, n)}<div class="txt"><b>${esc(n)}</b><small>${p ? `${plural(p.uniq, "carte")} · ${plural(p.myth, "mythique")} · ${plural(p.nalb, "album")}${p.fortrade.length ? ` · ${p.fortrade.length} à l'échange` : ""}` : "N'a pas encore ouvert le TCG"}</small></div>
+        ${p ? `<a class="btn wood sm" href="#joueur/${id}">Profil</a><button class="btn sm" data-tr="${id}"><i class="ic ic-swap"></i>Échanger</button>` : ""}</div>`; }).join("")}</div>`
+    : `<div class="empty"><b>Pas encore d'amis</b>Ajoute des amis sur ORG-Central : ils apparaîtront ici, avec leur collection, et tu pourras échanger avec eux.</div>`;
+  $("#fr").insertAdjacentHTML("beforeend", `<p class="small muted" style="margin-top:14px">Ta liste d'amis est celle d'ORG-Central. <a href="/#social" target="_blank" rel="noopener">Gérer mes amis ↗</a></p>`);
+  $$("[data-tr]").forEach(b => b.onclick = () => { const p = byP[b.dataset.tr]; tradeForm({ user_id: p.user_id, name: p.name, avatar: p.avatar }); });
 }
 
 /* ---------- Échanges ---------- */
@@ -869,7 +937,7 @@ async function syncCatalogue() {
 
 /* ---------- Sons (synthétisés, aucun fichier) ---------- */
 const SFX = (() => { let ctx = null, out = null, on = true; try { on = localStorage.getItem("oc-tcg-sound") !== "0"; } catch (e) {}
-  const ac = () => { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = .5; out.connect(ctx.destination); } catch (e) { return null; } } if (ctx.state === "suspended") ctx.resume(); return ctx; };
+  const ac = () => { if (!ctx && navigator.userActivation && !navigator.userActivation.hasBeenActive) return null; if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = .5; out.connect(ctx.destination); } catch (e) { return null; } } if (ctx.state === "suspended") ctx.resume(); return ctx; };
   const tone = (f, d, o = {}) => { if (!on) return; const c = ac(); if (!c) return; const t = c.currentTime + (o.at || 0), osc = c.createOscillator(), v = c.createGain();
     osc.type = o.type || "triangle"; osc.frequency.setValueAtTime(f, t); if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f * o.slide), t + d);
     v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(o.g || .06, t + .01); v.gain.exponentialRampToValueAtTime(.0001, t + d); osc.connect(v).connect(out); osc.start(t); osc.stop(t + d + .05); };
