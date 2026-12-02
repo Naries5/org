@@ -1637,3 +1637,7 @@ html[data-vt="back"]::view-transition-new(root){animation:vt-in-l .42s var(--eas
 .pf-fav{margin-top:34px}
 @media (max-width:900px){.pf-head{grid-template-columns:auto minmax(0,1fr)}.pf-nums{grid-column:1/-1;margin-top:20px!important;justify-content:flex-start}.pf-nums>div{text-align:left}}
 @media (max-width:640px){.pf-head{gap:0 14px}.pf-head:not(.nobn) .pf-avw{margin-top:-56px}.pf-main h1{font-size:1.45rem!important}.pf-nums{gap:18px;flex-wrap:wrap}}
+
+/* Évènements fun (troll, bonus, spéciaux) : ne comptent pas dans les statistiques */
+.fun-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--t2) 22%,transparent);color:var(--t2);font-size:.8em;font-weight:700;vertical-align:middle}
+.pc.pc-fun .pc-fmt{background:var(--t2);color:#1a0b12}

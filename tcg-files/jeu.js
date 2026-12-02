@@ -154,7 +154,7 @@ function cardHTML(c, o = {}) {
   const A = c.art || d.a;
   if (c.t === "J") { art = pic(A, d.n); st = [d.w ? plural(d.w, "victoire") : "", plural(d.p, "saison")].filter(Boolean).join(" · "); if (c.r === "S") ty = "Joueur · Secrète"; }
   else if (c.t === "O") { art = pic(A, d.n); logo = !c.art; st = plural(d.ns, "saison"); }
-  else if (c.t === "R") { art = pic(A, d.o || d.n); logo = !c.art; ty = d.n !== d.s ? "Saison · " + d.s : "Saison · " + (d.o || ""); st = d.w && d.w.length ? "Gagnant : " + d.w.join(", ") : d.c ? plural(d.c, "joueur") : ""; }
+  else if (c.t === "R") { art = pic(A, d.o || d.n); logo = !c.art; ty = d.fun ? "Évènement fun · " + (d.o || "") : d.n !== d.s ? "Saison · " + d.s : "Saison · " + (d.o || ""); st = d.w && d.w.length ? "Gagnant : " + d.w.join(", ") : d.c ? plural(d.c, "joueur") : ""; }
   else if (c.t === "P") { art = pic(A, d.n); ty = d.s || "Parcours"; st = d.dq ? "Disqualifié" : d.pl ? `${placeTxt(d.pl)} sur ${d.c}` : "Participation";
     if (d.pl && !d.dq) extra = `<span class="place${d.pl <= 3 ? " p" + d.pl : ""}">${d.pl}</span>`; }
   else if (c.t === "X") { const x = SPX[c.k.slice(2)]; art = (x ? specialSvg(x) : "") + (c.art ? `<img src="${esc(src(c.art))}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""); ty = d.ty || "Spéciale"; if (x) bg = ` style="background:radial-gradient(80% 70% at 50% 40%,${x.c[0]},${x.c[1]})"`; st = "Carte spéciale"; }
@@ -310,8 +310,8 @@ function walkoutClues(c) {
   const d = c.d || {};
   if (c.t === "J") return [c.r === "S" ? "Joueur · Secrète" : "Joueur", plural(d.p, "saison"), d.w ? plural(d.w, "victoire") : d.b ? `Meilleure place : ${placeTxt(d.b)}` : plural(d.o || 1, "ORG")];
   if (c.t === "O") return ["Carte ORG", plural(d.ns, "saison"), d.f === "speed" ? "Format speed" : "Format long"];
-  if (c.t === "R") return ["Carte saison", d.o || "", d.c ? plural(d.c, "joueur") : d.y || ""];
-  if (c.t === "P") return ["Parcours", d.s || "", d.dq ? "Disqualifié" : d.pl ? `${placeTxt(d.pl)} sur ${d.c}` : "Participation"];
+  if (c.t === "R") return [d.fun ? "Évènement fun" : "Carte saison", d.o || "", d.c ? plural(d.c, "joueur") : d.y || ""];
+  if (c.t === "P") return [d.fun ? "Évènement fun" : "Parcours", d.s || "", d.dq ? "Disqualifié" : d.pl ? `${placeTxt(d.pl)} sur ${d.c}` : "Participation"];
   return ["Carte spéciale", d.ty || "", ""];
 }
 async function walkout(ov, x, isSkip) {
@@ -919,7 +919,7 @@ async function syncCatalogue() {
   const s = $("#ad-cat-s"), b = $("#ad-cat"); b.disabled = true;
   try {
     s.textContent = "Lecture du wiki…";
-    if (!window.TCG_CATALOGUE) await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "/tcg-files/catalogue.js?v=1"; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+    if (!window.TCG_CATALOGUE) await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "/tcg-files/catalogue.js?v=2"; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
     const get = async (t, from) => { const r = await fetch(`/api/data?t=${t}&from=${from}`); if (!r.ok) throw new Error("wiki " + t); return r.json(); };
     // Raretés choisies à la main dans l'ancien jeu (mêmes règles qu'avant). Aucun retrait automatique : les retraits se font à la main.
     const ovr = {}; try { const r = await SB.from("tcg_rarity").select("card,rarity,updated_at"); (r.data || []).forEach(x => { if (Date.parse(x.updated_at) >= Date.parse("2026-11-21T09:15:00Z")) ovr[x.card] = x.rarity; }); } catch (e) {}

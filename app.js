@@ -159,12 +159,12 @@ const AWARD_CANON=[[/^(meilleur |best )?h[ée]ros?$/,"Héros"],[/^(meilleur |bes
 function awardLabel(n){n=String(n||"").trim();const m=n.match(/^(.*?)\s*(\((?:joueurs|hosts|p|h|p\/h)\))?$/i);let base=m[1],suf=m[2]||"";
   const k=base.toLowerCase().replace(/\s+de la saison$/,"").replace(/\s+/g," ").trim();for(const [re,l] of AWARD_CANON)if(re.test(k)){base=l;break;}
   return base+(suf?" "+suf:"");}
-let _awi={src:null,map:null};function awardsOf(pid){if(_awi.src!==S.seasons){const m=new Map();S.seasons.forEach(se=>(se.awards||[]).forEach(a=>{if(!a.playerId)return;let l=m.get(a.playerId);if(!l)m.set(a.playerId,l=[]);l.push({a,s:se});}));m.forEach(l=>l.sort((x,y)=>String(y.s.start||"").localeCompare(String(x.s.start||""))));_awi={src:S.seasons,map:m};}return (_awi.map.get(pid)||[]).slice();}
+let _awi={src:null,map:null};function awardsOf(pid){if(_awi.src!==S.seasons){const m=new Map();S.seasons.forEach(se=>(isFun(se)?[]:se.awards||[]).forEach(a=>{if(!a.playerId)return;let l=m.get(a.playerId);if(!l)m.set(a.playerId,l=[]);l.push({a,s:se});}));m.forEach(l=>l.sort((x,y)=>String(y.s.start||"").localeCompare(String(x.s.start||""))));_awi={src:S.seasons,map:m};}return (_awi.map.get(pid)||[]).slice();}
 function placeLabel(p){p=Number(p);if(!p)return "—";return p===1?"1er":p+"e";}
 function chip(st){const x=STATUS[st]||STATUS.annoncee;return `<span class="chip ${x.c}">${x.l}</span>`;}
 function roman(n){n=Math.floor(Number(n));if(!n||n<1||n>3999)return String(n||"?");const m=[[1000,"M"],[900,"CM"],[500,"D"],[400,"CD"],[100,"C"],[90,"XC"],[50,"L"],[40,"XL"],[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]];let r="";m.forEach(([v,l])=>{while(n>=v){r+=l;n-=v;}});return r;}
 function autoShort(s){const o=org(s.orgId)||{};const word=(o.seasonWord==null?"Saison":String(o.seasonWord)).trim();const num=o.numbering==="roman"?roman(s.number):(s.number||"?");return (word?word+" ":"")+num;}
-function seasonShort(s){return (s.customName&&String(s.customName).trim())||autoShort(s);}
+function seasonShort(s){return (s.customName&&String(s.customName).trim())||(isFun(s)?"Évènement fun":autoShort(s));}
 function seasonName(s){return seasonShort(s)+(s.title?" : "+s.title:"");}
 function fullSeasonName(s){const o=org(s.orgId)||{};return (o.name?o.name+" ":"")+seasonName(s);}
 // Ordre d'ancienneté : "order" (fixé par glisser-déposer sur la page de l'ORG) sinon le numéro.
@@ -191,7 +191,10 @@ function startReorder(orgId){const g=document.getElementById("org-stiles");if(!g
     try{for(let i=0;i<ids.length;i++){const v=ids.length-i;const x=season(ids[i]);if(x&&Number(x.order)!==v)await db.doc("seasons/"+ids[i]).update({order:v});}
       toast("Ordre des saisons enregistré");render();}catch(err){b.disabled=false;b.textContent="Enregistrer l'ordre";toast(errMsg(err),true);}});
 }
-function seasonsOf(orgId){return S.seasons.filter(s=>s.orgId===orgId).sort((a,b)=>sOrd(a)-sOrd(b)||(Number(a.number)||0)-(Number(b.number)||0));}
+// Évènements fun (troll, bonus…) : affichés sur les profils et dans le TCG, mais ne comptent dans aucune statistique.
+function isFun(s){return !!(s&&s.fun);}
+function funEventsOf(orgId){return seasonsOf(orgId,"only");}
+function seasonsOf(orgId,fun){return S.seasons.filter(s=>s.orgId===orgId&&(fun==="only"?isFun(s):fun==="all"||!isFun(s))).sort((a,b)=>sOrd(a)-sOrd(b)||(Number(a.number)||0)-(Number(b.number)||0));}
 function shownWinner(s){return s&&s.external?null:winnerOf(s);}
 // Tous les vainqueurs d'une saison (plusieurs en cas de co-victoire : plusieurs joueurs classés 1er)
 function winnersOf(s){if(!s)return [];
@@ -205,8 +208,9 @@ function winnerOf(s){
 }
 function sortedCast(s){return [...(s.cast||[])].sort((a,b)=>(Number(a.place)||999)-(Number(b.place)||999));}
 function byDateDesc(a,b){return String(b.date||b.start||"").localeCompare(String(a.date||a.start||""));}
-let _hist={src:null,map:null};function histIndex(){if(_hist.src===S.seasons)return _hist.map;const m=new Map();S.seasons.forEach(se=>(se.cast||[]).forEach(c=>{if(!c.playerId)return;let a=m.get(c.playerId);if(!a)m.set(c.playerId,a=[]);if(!a.some(x=>x.s===se))a.push({s:se,c});}));m.forEach(a=>a.sort((x,y)=>byRecent(x.s,y.s)));_hist={src:S.seasons,map:m};return m;}
+let _hist={src:null,map:null};function histIndex(){if(_hist.src===S.seasons)return _hist.map;const m=new Map(),f=new Map();S.seasons.forEach(se=>(se.cast||[]).forEach(c=>{if(isFun(se)){if(c.playerId){let a=f.get(c.playerId);if(!a)f.set(c.playerId,a=[]);if(!a.some(x=>x.s===se))a.push({s:se,c});}return;}if(!c.playerId)return;let a=m.get(c.playerId);if(!a)m.set(c.playerId,a=[]);if(!a.some(x=>x.s===se))a.push({s:se,c});}));m.forEach(a=>a.sort((x,y)=>byRecent(x.s,y.s)));f.forEach(a=>a.sort((x,y)=>byRecent(x.s,y.s)));_hist={src:S.seasons,map:m,fun:f};return m;}
 function historyOf(pid){return (histIndex().get(pid)||[]).slice();}
+function funOf(pid){histIndex();return ((_hist.fun&&_hist.fun.get(pid))||[]).slice();}
 let CUR_ORG=null;
 const edit=html=>(CUR_ORG===null?S.canEdit:canOrg(CUR_ORG))?html:"";
 
@@ -228,7 +232,7 @@ function seasonTile(s,showOrg){
 }
 function allStats(){
   const m={};const g=id=>m[id]||(m[id]={id,part:0,wins:0,top3:0,awards:0,best:null});
-  S.seasons.forEach(s=>{(s.cast||[]).forEach(c=>{const x=g(c.playerId);x.part++;const p=Number(c.place);if(p){if(isSeasonWinner(s,c))x.wins++;if(p<=3)x.top3++;if(!x.best||p<x.best)x.best=p;}});(s.awards||[]).forEach(a=>{g(a.playerId).awards++;});});
+  S.seasons.forEach(s=>{if(isFun(s))return;(s.cast||[]).forEach(c=>{const x=g(c.playerId);x.part++;const p=Number(c.place);if(p){if(isSeasonWinner(s,c))x.wins++;if(p<=3)x.top3++;if(!x.best||p<x.best)x.best=p;}});(s.awards||[]).forEach(a=>{g(a.playerId).awards++;});});
   return Object.values(m).filter(x=>player(x.id));
 }
 function leaderboard(title,list,key,unit){
@@ -671,11 +675,11 @@ function pageHome(){
   const ann=S.seasons.filter(s=>s.status==="annoncee").sort(byRecent);
   const done=S.seasons.filter(s=>s.status==="terminee").sort(byRecent);
   const news=[...S.news].sort(byDateDesc).slice(0,3);
-  const castN=S.seasons.reduce((n,s)=>n+(s.cast||[]).length,0);
-  const counts=[[S.orgs.length,"ORGs"],[S.seasons.length,"saisons"],[S.players.length,"joueurs"],[castN,"participations"]];
+  const castN=S.seasons.reduce((n,s)=>n+(isFun(s)?0:(s.cast||[]).length),0);const nSea=S.seasons.filter(s=>!isFun(s)).length;
+  const counts=[[S.orgs.length,"ORGs"],[nSea,"saisons"],[S.players.length,"joueurs"],[castN,"participations"]];
   const nf=n=>n.toLocaleString("fr-FR");
   let h=`<section class="hx2"><div><h1 class="hx-t">ORG-Central</h1>
-  <p class="lede">Le wiki des ORGs et speeds françaises : ${nf(S.seasons.length)} saisons de ${nf(S.orgs.length)} ORGs, ${nf(S.players.length)} joueurs, avec les classements, les votes et les awards. <a href="#guide">Comment ça marche</a></p></div>
+  <p class="lede">Le wiki des ORGs et speeds françaises : ${nf(nSea)} saisons de ${nf(S.orgs.length)} ORGs, ${nf(S.players.length)} joueurs, avec les classements, les votes et les awards. <a href="#guide">Comment ça marche</a></p></div>
   <div class="hero-search"><input id="hsearch" type="search" placeholder="Chercher un joueur, une ORG, une saison" autocomplete="off" aria-label="Rechercher"><div class="gres" hidden></div></div></section>`;
   if(!S.orgs.length){h+=`<div class="empty"><h2>Le wiki est vide</h2>${edit(`<button class="btn primary" data-act="new-org">+ Créer une ORG</button>`)}</div>`;return h;}
   if(live.length){
@@ -768,7 +772,7 @@ function winRow(s){const o=org(s.orgId)||{};const ws=winnersOf(s);const w=winner
 function crownCard(s){const o=org(s.orgId)||{};const w=winnerOf(s);const u=imgSrc(sAvatar(s,w));
   return `<a class="crown" href="#saison-${esc(s.id)}"><span class="crown-pic">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:`<i>${esc(initials(sName(s,w)))}</i>`}<span class="crown-badge">${pic(s.logo||o.logo,o.tag||o.name,"logo")}</span></span><b>${esc(winnersOf(s).map(x=>sName(s,x)).join(" & ")||sName(s,w))}</b><small>${esc(o.name||"")} ${esc(seasonShort(s))}</small>${s.title?`<small class="crown-t">${esc(s.title)}</small>`:""}</a>`;}
 function pickOfDay(){
-  const pool=S.seasons.filter(s=>s.status==="terminee"&&(s.cast||[]).length&&shownWinner(s));if(!pool.length)return "";
+  const pool=S.seasons.filter(s=>!isFun(s)&&s.status==="terminee"&&(s.cast||[]).length&&shownWinner(s));if(!pool.length)return "";
   const d=new Date();const k=d.getFullYear()*400+d.getMonth()*31+d.getDate();const s=pool[(k*2654435761>>>0)%pool.length];
   const o=org(s.orgId)||{};const cast=sortedCast(s);const pod=cast.filter(c=>Number(c.place)&&Number(c.place)<=3).slice(0,3);const aw=(s.awards||[]).length,rd=(s.rounds||[]).length;
   return `<a class="pod" href="#saison-${esc(s.id)}"><div class="pod-l">${pic(s.logo||o.logo,o.tag||o.name,"logo")}<div><p class="spot-org">${esc(o.name||"")} ${esc(seasonShort(s))}</p><h3>${esc(s.title||seasonShort(s))}</h3><p class="muted">${cast.length} joueurs${rd?`, ${rd} tours de votes`:""}${aw?`, ${aw} awards`:""}${dateRange(s)?`, ${dateRange(s)}`:""}</p></div></div>
@@ -842,7 +846,7 @@ function orgPoster(o){
 function paintOrgPosters(){document.querySelectorAll(".og[data-paint]").forEach(el=>{const u=el.dataset.paint;el.removeAttribute("data-paint");hueColors(u,r=>{if(r){el.style.setProperty("--c1",r.t1);el.style.setProperty("--c2",r.t2);}});});}
 S.psort=S.psort||"seasons";S.plink=S.plink||"all";
 function playerListHtml(){const st={};const g=id=>st[id]||(st[id]={n:0,w:0,a:0});
-  S.seasons.forEach(se=>{(se.cast||[]).forEach(c=>{const x=g(c.playerId);x.n++;if(isSeasonWinner(se,c))x.w++;});(se.awards||[]).forEach(a=>{if(a.playerId)g(a.playerId).a++;});});
+  S.seasons.forEach(se=>{if(isFun(se))return;(se.cast||[]).forEach(c=>{const x=g(c.playerId);x.n++;if(isSeasonWinner(se,c))x.w++;});(se.awards||[]).forEach(a=>{if(a.playerId)g(a.playerId).a++;});});
   const k={seasons:"n",wins:"w",awards:"a"}[S.psort];const nm=(a,b)=>String(a.pseudo).localeCompare(String(b.pseudo),"fr");
   let arr=[...S.players];if(S.plink==="linked")arr=arr.filter(p=>p.ownerUid);if(S.plink==="free")arr=arr.filter(p=>!p.ownerUid);
   arr.sort(k?(a,b)=>(g(b.id)[k]-g(a.id)[k])||(g(b.id).n-g(a.id).n)||nm(a,b):nm);
@@ -949,6 +953,7 @@ function pageOrg(id){
   ${webCard}
   ${!ss.length&&web?edit(`<p><button class="btn sm" data-act="new-season" data-org="${esc(o.id)}">+ Nouvelle saison</button></p>`):`<section class="block"><div class="block-head"><h2>Saisons</h2><span class="count">${ss.length}</span>${edit(`<span class="actions">${ss.length>1?`<button class="btn sm ghost" data-act="reorder-seasons" data-id="${esc(o.id)}">Réorganiser</button>`:""}<button class="btn primary sm" data-act="new-season" data-org="${esc(o.id)}">+ Nouvelle saison</button></span>`)}</div>
   ${ss.length?`<div class="stiles" id="org-stiles">${[...ss].reverse().map(x=>seasonTile(x,false)).join("")}</div>`:`<p class="muted">Aucune saison renseignée.</p>`}</section>`}
+  ${(()=>{const fe=funEventsOf(o.id);return fe.length?`<section class="block"><div class="block-head"><h2>Évènements fun</h2><span class="count">${fe.length}</span></div><p class="hint">Troll, bonus, spéciaux : ils ne comptent pas dans les statistiques des joueurs.</p><div class="stiles">${[...fe].reverse().map(x=>seasonTile(x,false)).join("")}</div></section>`:"";})()}
   ${orgNumbers(o,ss,st)}
   ${st.length&&!extOrg?`<section class="block"><div class="block-head"><h2>Palmarès ${esc(o.name)}</h2></div>
   <div class="tabs" role="group" aria-label="Trier le palmarès">${Object.entries(labels).map(([v,l])=>`<button type="button" data-act="opal" data-v="${v}" aria-pressed="${k===v}">${l}</button>`).join("")}</div>
@@ -979,13 +984,13 @@ function pageSeason(id){
     const rot=(((i*37)%5)-2)*0.7;
     const dq=!pl&&s.status==="terminee";
     return `<a class="ccard${pl&&pl<=3&&!tw?" p"+pl:""}${dq?" dq":""}" style="--rot:${rot}deg" href="#joueur-${esc(c.playerId)}"><span class="cpic">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:esc(initials(sName(s,c.playerId)))}</span>${pl||dq?`<span class="cnum">${pl?String(pl).padStart(2,"0"):"DQ"}</span>`:""}<span class="cname">${esc(sName(s,c.playerId))}</span>${real&&real!==c.sPseudo?`<span class="creal">${esc(real)}</span>`:""}${sub?`<span class="csub">${sub}</span>`:""}</a>`;}).join("")}</div>`:`<p class="muted">${secretOf(s).n?"Le casting est encore secret : les joueurs apparaîtront ici au fur et à mesure qu'ils sont révélés.":"Le casting n'a pas encore été renseigné."}</p>`;
-  const sib=seasonsOf(s.orgId);const ix=sib.indexOf(s);const prv=sib[ix-1],nxt=sib[ix+1];
+  const sib=seasonsOf(s.orgId,isFun(s)?"only":false);const ix=sib.indexOf(s);const prv=sib[ix-1],nxt=sib[ix+1];
   const box=infobox(bigImg(s.logo||o.logo,o.name),fullSeasonName(s),[
     ["ORG",o.id?`<a href="#org-${esc(o.id)}">${esc(o.name)}</a>`:esc(o.name)],["Saison",esc(seasonShort(s))],["Thème",esc(s.title||"")],["Host(s)",hostLinks(s.hosts||"")],["La taupe",taupes.length?taupes.map(c=>splink(s,c.playerId)).join(", "):""],["Résultat",isTaupeOrg(o)?(taupeWins(s)?"Victoire de la taupe":"Victoire des enquêteurs"):""],
     ["Statut",chip(s.status)],["Dates",dateRange(s)],["Format",FORMATS[o.format]||""],["Joueurs",(cast.length+secretOf(s).n)?String(cast.length+secretOf(s).n):(s.slots?esc(s.slots)+" places":"")],
     ...(ext?[]:[[winnersOf(s).length>1?"Vainqueurs":"Vainqueur",winnersOf(s).map(x=>splink(s,x)).join(" & ")],...(isTaupeOrg(o)?[["Meilleur enquêteur",by(1)],["2e enquêteur",by(2)],["3e enquêteur",by(3)]]:[["2e",by(2)],["3e",by(3)]])]),["Précédente",prv?`<a href="#saison-${esc(prv.id)}">${esc(seasonShort(prv))}</a>`:""],["Suivante",nxt?`<a href="#saison-${esc(nxt.id)}">${esc(seasonShort(nxt))}</a>`:""]],"pic-season",s.id);
   return `<div class="crumbs"><a href="#orgs">ORGs</a><span>/</span><a href="#org-${esc(o.id||"")}">${esc(o.name)}</a><span>/</span><span>${esc(seasonShort(s))}</span>${shareBtn("s",s.id)}</div>
-  <div class="page-head"><div><p class="eyebrow">${esc(o.name)} ${esc(seasonShort(s))}</p><h1>${esc(s.title||seasonShort(s))}</h1></div>${edit(`<div class="actions">${appsOf(s).open?"":`<button class="btn" data-act="apptoggle" data-id="${esc(s.id)}">Ouvrir les candidatures</button>`}${secretOf(s).n||!scHost(s.orgId)?"":`<button class="btn" data-act="sc-edit" data-id="${esc(s.id)}">${ico("lock")} Casting secret</button>`}<button class="btn" data-act="edit-season" data-id="${esc(s.id)}">Modifier</button><button class="btn danger" data-act="del-season" data-id="${esc(s.id)}">Supprimer</button></div>`)}</div>
+  <div class="page-head"><div><p class="eyebrow">${esc(o.name)} ${esc(seasonShort(s))}${isFun(s)?` <span class="fun-tag">Évènement fun</span>`:""}</p><h1>${esc(s.title||seasonShort(s))}</h1>${isFun(s)?`<p class="hint">Évènement troll, bonus ou spécial : il apparaît sur les profils des joueurs mais ne compte pas dans leurs statistiques.</p>`:""}</div>${edit(`<div class="actions">${appsOf(s).open?"":`<button class="btn" data-act="apptoggle" data-id="${esc(s.id)}">Ouvrir les candidatures</button>`}${secretOf(s).n||!scHost(s.orgId)?"":`<button class="btn" data-act="sc-edit" data-id="${esc(s.id)}">${ico("lock")} Casting secret</button>`}<button class="btn" data-act="edit-season" data-id="${esc(s.id)}">Modifier</button><button class="btn danger" data-act="del-season" data-id="${esc(s.id)}">Supprimer</button></div>`)}</div>
   <div class="wiki"><div class="wiki-main">
   ${s.description?`<p class="desc">${descHtml(s.description)}</p>`:""}
   ${s.status==="inscriptions"&&signup?`<a class="btn cta" href="${esc(signup)}" target="_blank" rel="noopener">Lien d'inscription externe ↗</a>`:""}${signupBlock(s)}${secretBlock(s)}
@@ -1162,7 +1167,8 @@ function pagePlayer(id){
   const avIm=av?`<img src="${esc(imgSrc(av))}" alt="" style="${p.avatar&&av===p.avatar?framing(p.avatarPos):""}">`:`<span class="pf-ini">${esc(initials(p.pseudo))}</span>`;
   const orgRow=o=>{const hs=h.filter(x=>x.s.orgId===o.id);const w=hs.filter(x=>isSeasonWinner(x.s,x.c)).length;const best=Math.min(...hs.map(x=>Number(x.c.place)).filter(Boolean),999);const host=hb.orgs.some(x=>x.id===o.id);
     return [hs.length?hs.length+" saison"+(hs.length>1?"s":""):"",w?w+" victoire"+(w>1?"s":""):best<999?"meilleure place : "+best+"e":"",host?"host":""].filter(Boolean).join(" · ");};
-  const tabs=[["parcours","Parcours",h.length],["orgs","ORGs",orgsPlayed.length],["stats","Stats",""],trophies?["awards","Awards",aw.length]:null,host?["host","Host",hb.orgs.length]:null].filter(Boolean);
+  const fun=funOf(p.id);
+  const tabs=[["parcours","Parcours",h.length],["orgs","ORGs",orgsPlayed.length],["stats","Stats",""],trophies?["awards","Awards",aw.length]:null,host?["host","Host",hb.orgs.length]:null,fun.length?["fun","Fun",fun.length]:null].filter(Boolean);
   return `<div class="crumbs"><a href="#joueurs">Joueurs</a><span>/</span><span>${esc(p.pseudo)}</span>${shareBtn("j",p.id)}</div>
   <div class="pf">
     <div class="pf-cover${bn?"":" nobn"}">${bn?`<img src="${esc(bn)}" alt="" style="${framing(p.bannerPos)}">`:""}${canPic?`<span class="pf-cover-b">${bn?`<button type="button" class="btn sm" data-act="frame-banner" data-id="${esc(p.id)}">Recadrer</button>`:""}<button type="button" class="btn sm" data-act="edit-banner" data-id="${esc(p.id)}">${bn?"Changer la bannière":"Ajouter une bannière"}</button></span>`:""}</div>
@@ -1189,6 +1195,9 @@ function pagePlayer(id){
     <div class="pf-pane" data-pfpane="stats" hidden>${h.length?pStatsHtml(h,p.id):`<p class="muted">Pas encore de statistiques.</p>`}</div>
     ${trophies?`<div class="pf-pane" data-pfpane="awards" hidden>${trophies}</div>`:""}
     ${host?`<div class="pf-pane" data-pfpane="host" hidden>${host}</div>`:""}
+    ${fun.length?`<div class="pf-pane" data-pfpane="fun" hidden><p class="hint">Évènements troll, bonus ou spéciaux : ils ne comptent pas dans les statistiques.</p><div class="pc-grid">${fun.map(({s,c})=>{const o=org(s.orgId)||{};const pl=Number(c.place);const n=(s.cast||[]).filter(x=>Number(x.place)).length;const lg=imgSrc(s.logo||o.logo||orgLogoVal(o));
+      return `<a class="pc pc-fun" href="#saison-${esc(s.id)}" title="${esc(fullSeasonName(s))}"><div class="pc-art">${lg?`<img src="${esc(lg)}" alt="" loading="lazy">`:`<span class="pc-ph">${esc(initials(o.name||"?"))}</span>`}<div class="pc-rank">${pl?`<b>${pl}<sup>${pl===1?"er":"e"}</sup></b>${n?`<i>/ ${n}</i>`:""}`:`<b>—</b>`}</div><span class="pc-fmt">Fun</span></div>
+        <p class="pc-org">${esc(o.name||"ORG")} ${esc(seasonShort(s))}</p><p class="pc-t">${esc(s.title||"")}</p>${c.note?`<p class="pc-note">${esc(c.note)}</p>`:""}</a>`;}).join("")}</div></div>`:""}
   </div>`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-pftab]");if(!b)return;const root=b.closest(".pf");
@@ -1467,6 +1476,7 @@ function seasonForm(s,orgId){
   const isNew=!s;s=s||{orgId:orgId||"",status:"annoncee",number:orgId?seasonsOf(orgId).length+1:1};
   openModal({title:isNew?"Nouvelle saison":"Modifier la saison",body:`
     <div class="frow">${field("ORG *",sel("orgId",[["","Choisir…"],...orgOpts()],s.orgId,'required data-label="ORG"'))}${field("Numéro de saison *",inp("number",s.number,'type="number" min="0" required data-label="Numéro"'))}</div>
+    ${field("Type",sel("kind",[["saison","Saison officielle"],["fun","Évènement fun (troll, bonus, spécial…)"]],isFun(s)?"fun":"saison"),"Un évènement fun apparaît sur les profils des joueurs et dans le TCG, mais ne compte pas dans leurs statistiques (saisons, victoires, awards, palmarès).")}
     ${imageField("logo",s.logo,"Logo de la saison")}
     <p class="hint" style="margin-top:-6px">Le logo de l'ORG affiche automatiquement celui de la saison la plus récente.</p>
     ${field("Nom affiché (facultatif)",inp("customName",s.customName,'maxlength="30" placeholder="Automatique"'),"Laisse vide pour le nom automatique. Remplis seulement pour une exception, par exemple « Speed AS » ou « All Stars 2 ».")}
@@ -1482,6 +1492,7 @@ function seasonForm(s,orgId){
     onSave:async f=>{
       const v=vals(f);v.start=isoDay(v.start,"de début");v.end=isoDay(v.end,"de fin");const id=s.id||uid("s");const t=nowIso();
       const data=Object.assign(strip(s),{external:v.external||"",orgId:v.orgId,number:Number(v.number),title:v.title,status:v.status,slots:v.slots?Number(v.slots):null,customName:v.customName,hosts:v.hosts||"",start:v.start,end:v.end,period:v.period,logo:await resolveImage(f,"logo",s.logo),signup:v.signup,description:v.description,cast:s.cast||[],rounds:s.rounds||[],awards:s.awards||[],updatedAt:t});
+      data.fun=v.kind==="fun";
       if(isTaupeOrg(org(v.orgId))&&f.querySelector("#f-taupeWins"))data.taupeWins=v.taupeWins==="true";
       if(isNew)data.createdAt=t;
       await db.doc("seasons/"+id).set(data);
