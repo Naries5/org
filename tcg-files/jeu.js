@@ -276,7 +276,7 @@ async function openPack(kind, count) {
   await escalate(ov, pk, top);
   pk.classList.add("tear"); SFX.tear();
   const fl = ov.querySelector(".flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
-  await wait(reduced() ? 0 : 520);
+  await wait(reduced() ? 0 : 330);
   await reveal(ov, cards, kind);
   events(evs);
 }
@@ -285,31 +285,29 @@ async function openPack(kind, count) {
 async function escalate(ov, pk, top) {
   if (reduced()) { ov.style.setProperty("--aura", `var(--r-${top})`); return; }
   const last = top === "S" ? RI("M") : RI(top), set = r => { ov.style.setProperty("--aura", `var(--r-${r})`); ov.dataset.lv = RI(r); };
-  set("C"); ov.classList.add("lit"); SFX.step(0); await wait(900);
+  set("C"); ov.classList.add("lit"); SFX.step(0); await wait(320);
   for (let i = 1; i <= last; i++) {
     const prev = LAD[i - 1], next = LAD[i];
-    // clignotement entre l'ancienne et la nouvelle couleur, de plus en plus vite
-    for (let f = 0; f < 3; f++) { set(next); await wait(70); set(prev); await wait(70); }
+    // clignotement rapide entre l'ancienne et la nouvelle couleur
+    for (let f = 0; f < 2; f++) { set(next); await wait(45); set(prev); await wait(45); }
     set(next); SFX.step(i);
     pk.classList.remove("bump"); void pk.offsetWidth; pk.classList.add("bump");
     ov.classList.remove("quake"); if (i >= 4) { void ov.offsetWidth; ov.classList.add("quake"); }
-    await wait(Math.max(420, 900 - i * 90));
+    await wait(i === last ? 380 : 200);
   }
   if (top === "S") {
-    // Séquence secrète : tout s'éteint… puis l'arc-en-ciel.
-    ov.classList.add("blackout"); SFX.hush(); await wait(1100);
+    ov.classList.add("blackout"); SFX.hush(); await wait(650);
     ov.classList.remove("blackout"); ov.classList.add("secret"); ov.dataset.lv = 6; SFX.secret();
     const w = document.createElement("div"); w.className = "secret-word"; w.innerHTML = "<span>C</span><span>A</span><span>R</span><span>T</span><span>E</span> <span>S</span><span>E</span><span>C</span><span>R</span><span>È</span><span>T</span><span>E</span>";
-    ov.appendChild(w); petals(ov, "S", 90); await wait(2600); w.remove();
-  } else if (RI(top) >= 3) { petals(ov, top, RI(top) >= 5 ? 50 : RI(top) >= 4 ? 30 : 14); await wait(650); }
-  else await wait(300);
+    ov.appendChild(w); petals(ov, "S", 90); await wait(1500); w.remove();
+  } else if (RI(top) >= 3) { petals(ov, top, RI(top) >= 5 ? 50 : RI(top) >= 4 ? 30 : 14); await wait(250); }
 }
 async function reveal(ov, cards, kind) {
   // Les cartes sont posées face cachée ; on les retourne une à une, la plus rare en dernier.
   cards.sort((a, b) => RI(a.c.r) - RI(b.c.r));
   ov.classList.remove("lit", "secret", "quake"); ov.dataset.lv = "";
   ov.innerHTML = `<i class="aura"></i><i class="flash"></i><i class="glow"></i><div class="prog">${cards.length > 10 ? `<b class="pc">1 / ${cards.length}</b>` : cards.map(() => "<i></i>").join("")}</div><div class="rword"></div>
-    <div class="stack">${cards.map((x, i) => `<div class="s r-${x.c.r}" style="z-index:${200 - i};--rg:var(--r-${x.c.r})"><div class="flip">${BACK}<div class="face">${cardHTML(x.c, { tilt: true })}${x.isNew ? `<span class="new">Nouvelle</span>` : ""}</div></div></div>`).join("")}</div>
+    <div class="stack">${cards.map((x, i) => `<div class="s r-${x.c.r}${i ? "" : " cur"}" style="z-index:${200 - i};--rg:var(--r-${x.c.r})"><div class="flip">${BACK}<div class="face">${cardHTML(x.c, { tilt: true })}${x.isNew ? `<span class="new">Nouvelle</span>` : ""}</div></div></div>`).join("")}</div>
     <button class="btn wood sm skip" type="button">Tout voir</button><p class="hint">Touche pour retourner</p>`;
   const els = $$(".stack .s", ov), prog = $$(".prog i", ov), word = $(".rword", ov), glow = $(".glow", ov), hint = $(".hint", ov);
   let i = 0, flipped = false, done = false;
@@ -328,7 +326,7 @@ async function reveal(ov, cards, kind) {
       if (lv >= 4) { const f = $(".flash", ov); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); ov.classList.remove("quake"); void ov.offsetWidth; ov.classList.add("quake"); }
       hint.textContent = i < cards.length - 1 ? "Touche pour la carte suivante" : "Touche pour voir le résumé";
     } else {
-      el.classList.add("gone"); SFX.swipe(); i++; flipped = false; word.classList.remove("go"); glow.classList.remove("go");
+      el.classList.add("gone"); el.classList.remove("cur"); SFX.swipe(); i++; flipped = false; if (els[i]) els[i].classList.add("cur"); word.classList.remove("go"); glow.classList.remove("go");
       if (i >= cards.length) { setTimeout(finish, 250); return; }
       hint.textContent = "Touche pour retourner";
     }
