@@ -1563,7 +1563,10 @@ html[data-vt="back"]::view-transition-new(root){animation:vt-in-l .42s var(--eas
 /* ===== Profil v2 : bannière, photo ronde qui mord dessus, chiffres à la Letterboxd, onglets à la Twitter ===== */
 .pf{margin:0 0 40px}
 .pf-cover{position:relative;height:210px;border-radius:6px;overflow:hidden;background:var(--surface)}
-.pf-cover.empty{height:90px;background:var(--surface)}
+.pf-cover.nobn{height:auto;min-height:0;background:none;overflow:visible;margin-bottom:12px}
+.pf-cover.nobn .pf-cover-b{position:static;justify-content:flex-end}
+.pf-head.nobn{margin-top:0}
+.pf-head{position:relative;z-index:1}
 .pf-cover img{width:100%;height:100%;object-fit:cover;display:block}
 .pf-cover-b{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
 .pf-cover-b .btn{background:rgba(0,0,0,.72)!important;color:#fff!important;border-color:transparent!important}

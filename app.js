@@ -1165,8 +1165,8 @@ function pagePlayer(id){
   const tabs=[["parcours","Parcours",h.length],["orgs","ORGs",orgsPlayed.length],["stats","Stats",""],trophies?["awards","Awards",aw.length]:null,host?["host","Host",hb.orgs.length]:null].filter(Boolean);
   return `<div class="crumbs"><a href="#joueurs">Joueurs</a><span>/</span><span>${esc(p.pseudo)}</span>${shareBtn("j",p.id)}</div>
   <div class="pf">
-    <div class="pf-cover${bn?"":" empty"}">${bn?`<img src="${esc(bn)}" alt="" style="${framing(p.bannerPos)}">`:""}${canPic?`<span class="pf-cover-b">${bn?`<button type="button" class="btn sm" data-act="frame-banner" data-id="${esc(p.id)}">Recadrer</button>`:""}<button type="button" class="btn sm" data-act="edit-banner" data-id="${esc(p.id)}">${bn?"Changer la bannière":"Ajouter une bannière"}</button></span>`:""}</div>
-    <div class="pf-head">
+    <div class="pf-cover${bn?"":" nobn"}">${bn?`<img src="${esc(bn)}" alt="" style="${framing(p.bannerPos)}">`:""}${canPic?`<span class="pf-cover-b">${bn?`<button type="button" class="btn sm" data-act="frame-banner" data-id="${esc(p.id)}">Recadrer</button>`:""}<button type="button" class="btn sm" data-act="edit-banner" data-id="${esc(p.id)}">${bn?"Changer la bannière":"Ajouter une bannière"}</button></span>`:""}</div>
+    <div class="pf-head${bn?"":" nobn"}">
       <div class="pf-avw">${canPic?`<button type="button" class="pf-av picbtn" data-act="pic-player" data-id="${esc(p.id)}" aria-label="Changer la photo">${avIm}<span class="pb-l">Changer</span></button>${p.avatar?`<button type="button" class="pf-fr" data-act="frame-avatar" data-id="${esc(p.id)}" aria-label="Recadrer la photo">Recadrer</button>`:""}`:`<div class="pf-av">${avIm}</div>`}</div>
       <div class="pf-id">
         <h1>${esc(p.pseudo)}${p.precision?` <small>(${esc(p.precision)})</small>`:""}${p.ownerUid?` <span class="pl-ok" title="Compte relié sur le site">✓</span>`:""}</h1>
