@@ -684,13 +684,15 @@ function pageHome(){
     ${many?`<div class="car-dots">${live.map((s,i)=>`<button type="button" data-cdot="${i}" aria-label="${esc(fullSeasonName(s))}"${i===0?' aria-current="true"':""}></button>`).join("")}</div>`:""}</div></section>`;
     setTimeout(bindCarousel,0);
   }
-  if(ins.length)h+=`<section class="block"><div class="block-head"><h2>Inscriptions ouvertes</h2><span class="count">${ins.length}</span></div><div class="ins2-grid">${ins.map(insCard).join("")}</div></section>`;
+  if(ins.length){const byStart=(a,b)=>(a.start?0:1)-(b.start?0:1)||String(a.start||"").localeCompare(String(b.start||""));
+    const grp=[["Format long",ins.filter(x=>(org(x.orgId)||{}).format!=="speed")],["Speed",ins.filter(x=>(org(x.orgId)||{}).format==="speed")]].filter(g=>g[1].length);
+    h+=`<section class="block"><div class="block-head"><h2>Inscriptions ouvertes</h2><span class="count">${ins.length}</span></div>${grp.map(([l,list])=>`<h3 class="ins2-h">${l} <span class="muted">${list.length}</span></h3><div class="ins2-grid">${[...list].sort(byStart).map(insCard).join("")}</div>`).join("")}</section>`;}
   if(news.length||S.canEdit)h+=`<section class="block"><div class="block-head"><h2>Dernières annonces</h2><span class="actions"><a class="btn sm ghost" href="#annonces">Tout voir</a>${edit(`<button class="btn sm" data-act="new-news">+ Annonce</button>`)}</span></div>${news.length?`<div class="nw-grid">${news.map(n=>newsCard(n)).join("")}</div>`:`<p class="muted">Aucune annonce pour l'instant.</p>`}</section>`;
   // Prochainement : les saisons annoncées, et celles en inscriptions dont la date de début est connue
   const soon=[...ann,...ins.filter(s=>s.start)];
   if(soon.length)h+=`<section class="block"><div class="block-head"><h2>Prochainement</h2><span class="count">${soon.length}</span></div>${calendarHtml(soon)}</section>`;
   const crowns=done.filter(s=>shownWinner(s)).slice(0,10);
-  if(crowns.length)h+=`<section class="block"><div class="block-head"><h2>Derniers sacres</h2><span class="actions"><a class="btn sm ghost" href="#saisons">Toutes les saisons</a></span></div><div class="crowns">${crowns.map(crownCard).join("")}</div></section>`;
+  if(crowns.length)h+=`<section class="block"><div class="block-head"><h2>Derniers sacres</h2><span class="actions"><a class="btn sm ghost" href="#saisons">Toutes les saisons</a></span></div><ol class="wins">${crowns.map(winRow).join("")}</ol></section>`;
   h+=`<section class="block"><div class="block-head"><h2>ORGs</h2><span class="count">${S.orgs.length}</span><span class="actions"><a class="btn sm ghost" href="#orgs">Toutes les ORGs</a></span></div><div class="og-grid">${[...S.orgs].sort(byOrgActivity).slice(0,8).map(orgPoster).join("")}</div></section>`;
   setTimeout(paintOrgPosters,0);
   return h;
@@ -705,6 +707,7 @@ function insCard(s){
     <a class="ins2-org" href="#org-${esc(o.id||"")}">${pic(orgLogoVal(o),o.tag||o.name,"logo xs")}<span>${esc(o.name||"")} · ${esc(seasonShort(s))}</span></a>
     <h3><a href="#saison-${esc(s.id)}">${esc(s.title||seasonShort(s))}</a></h3>
     ${meta?`<p class="ins2-meta">${meta}</p>`:""}
+    ${(()=>{const hs=s.hosts||o.hosts||"";return hs?`<p class="ins2-meta">Host${splitNames(hs).length>1?"s":""} : ${hostLinks(hs)}</p>`:"";})()}
     ${a.intro?`<p class="ins2-intro">${esc(a.intro)}</p>`:""}
     <div class="ins2-act"><a class="btn primary" href="#saison-${esc(s.id)}">Voir la saison</a><a class="btn ghost" href="#org-${esc(o.id||"")}">Voir l'ORG</a>${join}</div>
   </div></article>`;
@@ -757,6 +760,10 @@ function spotlight(s){
   <div class="spot-in"><div class="spot-logo">${pic(s.logo||o.logo,o.tag||o.name,"logo")}</div><div class="spot-txt">${chip(s.status)}<p class="spot-org">${esc(o.name||"")} ${esc(seasonShort(s))}</p><h3>${esc(s.title||seasonShort(s))}</h3>${info?`<p class="spot-info">${info}</p>`:""}${live}${s.status==="inscriptions"?`<span class="btn primary sm">Candidater →</span>`:`<span class="btn sm">Voir la saison →</span>`}</div></div></a>`;
 }
 function airItem(s){const o=org(s.orgId)||{};return `<a class="air-i" href="#saison-${esc(s.id)}">${pic(s.logo||o.logo,o.tag||o.name,"logo")}<span><b>${esc(o.name||"")} ${esc(seasonShort(s))}</b><small>${esc(s.title||"")}</small></span>${chip(s.status)}</a>`;}
+function winRow(s){const o=org(s.orgId)||{};const ws=winnersOf(s);const w=winnerOf(s);
+  return `<li><a class="win-s" href="#saison-${esc(s.id)}">${pic(s.logo||o.logo||orgLogoVal(o),o.tag||o.name,"logo")}<span><small>${esc(o.name||"")}${s.title?" · "+esc(seasonShort(s)):""}${o.format==="speed"?" · Speed":""}</small><b>${esc(s.title||seasonShort(s))}</b></span></a>
+  <span class="win-w" aria-label="Gagnant${ws.length>1?"s":""}">${(ws.length?ws:[w]).filter(Boolean).map(x=>{const pl=player(x);return pl?`<a href="#joueur-${esc(pl.id)}">${ava(pl,"xs")}<b>${esc(sName(s,x))}</b></a>`:`<span><b>${esc(sName(s,x))}</b></span>`;}).join("")}</span>
+  <span class="win-d">${s.end?fmtDate(s.end):s.start?fmtDate(s.start):""}</span></li>`;}
 function crownCard(s){const o=org(s.orgId)||{};const w=winnerOf(s);const u=imgSrc(sAvatar(s,w));
   return `<a class="crown" href="#saison-${esc(s.id)}"><span class="crown-pic">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:`<i>${esc(initials(sName(s,w)))}</i>`}<span class="crown-badge">${pic(s.logo||o.logo,o.tag||o.name,"logo")}</span></span><b>${esc(winnersOf(s).map(x=>sName(s,x)).join(" & ")||sName(s,w))}</b><small>${esc(o.name||"")} ${esc(seasonShort(s))}</small>${s.title?`<small class="crown-t">${esc(s.title)}</small>`:""}</a>`;}
 function pickOfDay(){
