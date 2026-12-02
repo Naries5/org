@@ -1101,7 +1101,7 @@ function statBlock(h,pid){
       perf:rel.length?Math.round(rel.reduce((a,b)=>a+b,0)/rel.length*100):null,v:arr.some(x=>hasVoteMechanic(x.s))?Math.round(arr.reduce((a,x)=>a+votesAgainst(pid,x.s),0)*100)/100:null,
       aw:arr.reduce((a,x)=>a+(x.s.awards||[]).filter(y=>y.playerId===pid).length,0)};};
   const cols=[["Global",st(h)],["Speed",st(grp(f=>f==="speed"))],["Format long",st(grp(f=>f!=="speed"))]];
-  const rows=[["Saisons",x=>x.n],["Victoires",x=>x.w],["Top 3",x=>x.t3],["Meilleure place",x=>x.best?placeLabel(x.best):"—"],["Place moyenne",x=>x.avg?fmtN(Math.round(x.avg*10)/10):"—"],["Performance",x=>x.perf==null?"—":x.perf+" %"],...(h.some(x=>hasVoteMechanic(x.s))?[["Votes reçus",x=>x.v==null?"—":fmtN(x.v)]]:[]),["Awards",x=>x.aw]];
+  const rows=[["Saisons",x=>x.n],["Victoires",x=>x.w],["Top 3",x=>x.t3],["Meilleure place",x=>x.best?placeLabel(x.best):"—"],["Performance",x=>x.perf==null?"—":x.perf+" %"],...(h.some(x=>hasVoteMechanic(x.s))?[["Votes reçus",x=>x.v==null?"—":fmtN(x.v)]]:[]),["Awards",x=>x.aw]];
   return `<section class="block"><div class="block-head"><h2>Statistiques</h2></div><div class="pstats"><span></span>${cols.map(([t])=>`<span class="ph">${t}</span>`).join("")}${rows.map(([l,f])=>`<span class="pl">${l}</span>${cols.map(([,x],i)=>`<span class="pv${i===0?" g":""}">${x.n?f(x):"—"}</span>`).join("")}`).join("")}</div><p class="muted" style="font-size:.8rem;margin-top:6px">Performance : 100 % = premier du classement, 0 % = dernier du classement, en moyenne sur les saisons.</p></section>`;
 }
 function pStatsData(h,pid){
@@ -1115,9 +1115,10 @@ function pStatsData(h,pid){
 function pStatsHtml(h,pid){const D=pStatsData(h,pid);const showVotes=h.some(({s})=>hasVoteMechanic(s));
   const modes=[["all","Tout"],["speed","Speed"],["long","Format long"]].filter(([k])=>k==="all"||D[k].n);
   const cell=(v,l,cls)=>`<div class="sb-c${cls?" "+cls:""}"><b>${v}</b><span>${l}</span></div>`;
-  const board=x=>`<div class="sb${showVotes?"":" sb-no-votes"}">${cell(x.n,"saison"+(x.n>1?"s":""))}${cell(x.w,"victoire"+(x.w>1?"s":""),"gold")}${cell(x.t3,"top 3")}${cell(x.best?x.best+"<sup>"+(x.best===1?"er":"e")+"</sup>":"—","meilleure place")}${cell(x.avg?fmtN(Math.round(x.avg*10)/10)+"<sup>e</sup>":"—","place moyenne")}${showVotes?cell(x.v==null?"—":fmtN(x.v),"votes reçus"):""}${cell(x.fb,"first boot"+(x.fb>1?"s":""),x.fb?"red":"")}${cell(x.aw,"award"+(x.aw>1?"s":""))}</div>`;
+  const board=x=>`<div class="sb${showVotes?"":" sb-no-votes"}">${cell(x.n,"saison"+(x.n>1?"s":""))}${cell(x.w,"victoire"+(x.w>1?"s":""),"gold")}${cell(x.t3,"top 3")}${cell(x.best?x.best+"<sup>"+(x.best===1?"er":"e")+"</sup>":"—","meilleure place")}${cell(x.perf==null?"—":x.perf+" %","performance")}${showVotes?cell(x.v==null?"—":fmtN(x.v),"votes reçus"):""}${cell(x.fb,"first boot"+(x.fb>1?"s":""),x.fb?"red":"")}${cell(x.aw,"award"+(x.aw>1?"s":""))}</div>`;
   return `<section class="block pstat-b"><div class="sb-head"><span class="sb-live">Stats</span>${modes.length>1?`<span class="pk-tabs" role="tablist">${modes.map(([k,l])=>`<button type="button" role="tab" data-pm="${k}" aria-selected="${k==="all"}">${l}</button>`).join("")}</span>`:""}</div>
-  ${modes.map(([k])=>`<div class="pk-pane" data-pane="${k}"${k==="all"?"":" hidden"}>${board(D[k])}</div>`).join("")}</section>`;}
+  ${modes.map(([k])=>`<div class="pk-pane" data-pane="${k}"${k==="all"?"":" hidden"}>${board(D[k])}</div>`).join("")}
+  <p class="muted" style="font-size:.8rem;margin:8px 0 0">Performance : 100 % = premier du classement, 0 % = dernier, en moyenne sur les saisons (10<sup>e</sup> sur 20 ≈ 53 %).</p></section>`;}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-pm]");if(!b)return;const sec=b.closest(".pstat-b");
   sec.querySelectorAll("[data-pm]").forEach(x=>x.setAttribute("aria-selected",x===b));sec.querySelectorAll(".pk-pane").forEach(x=>x.hidden=x.dataset.pane!==b.dataset.pm);
   const m=b.dataset.pm;document.querySelectorAll(".pc-grid .pc[data-fmt]").forEach(x=>x.hidden=m!=="all"&&x.dataset.fmt!==m);
