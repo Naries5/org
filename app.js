@@ -684,7 +684,7 @@ function pageHome(){
     ${many?`<div class="car-dots">${live.map((s,i)=>`<button type="button" data-cdot="${i}" aria-label="${esc(fullSeasonName(s))}"${i===0?' aria-current="true"':""}></button>`).join("")}</div>`:""}</div></section>`;
     setTimeout(bindCarousel,0);
   }
-  if(ins.length)h+=`<section class="block ins-sec"><div class="ins-head"><span class="ins-kicker">Casting en cours</span><h2>Inscriptions ouvertes</h2><p>${ins.length} saison${ins.length>1?"s cherchent":" cherche"} des joueurs en ce moment.</p></div><div class="ins-grid">${ins.map(insCard).join("")}</div></section>`;
+  if(ins.length)h+=`<section class="block"><div class="block-head"><h2>Inscriptions ouvertes</h2><span class="count">${ins.length}</span></div><div class="ins2-grid">${ins.map(insCard).join("")}</div></section>`;
   if(news.length||S.canEdit)h+=`<section class="block"><div class="block-head"><h2>Dernières annonces</h2><span class="actions"><a class="btn sm ghost" href="#annonces">Tout voir</a>${edit(`<button class="btn sm" data-act="new-news">+ Annonce</button>`)}</span></div>${news.length?`<div class="nw-grid">${news.map(n=>newsCard(n)).join("")}</div>`:`<p class="muted">Aucune annonce pour l'instant.</p>`}</section>`;
   // Prochainement : les saisons annoncées, et celles en inscriptions dont la date de début est connue
   const soon=[...ann,...ins.filter(s=>s.start)];
@@ -696,13 +696,18 @@ function pageHome(){
   return h;
 }
 function insCard(s){
-  const o=org(s.orgId)||{};const u=sLogoUrl(s);const a=appsOf(s);const ext=safeUrl(s.signup);const n=(s.cast||[]).length;
-  const cta=a.open?`<span class="btn primary">Candidater sur ORG-Central →</span>`:ext?`<span class="btn primary">S'inscrire ↗</span>`:`<span class="btn">Voir la saison →</span>`;
-  const meta=[s.slots?`<span><b>${esc(s.slots)}</b> places</span>`:"",s.start?`<span>Début <b>${fmtDate(s.start)}</b></span>`:"",tags(o)].filter(Boolean).join("");
-  const href=!a.open&&ext?` href="${esc(ext)}" target="_blank" rel="noopener"`:` href="#saison-${esc(s.id)}"`;
-  return `<a class="ins og"${href}${u?` data-paint="${esc(u)}"`:""}><div class="og-bg"${u?` style="background-image:url('${esc(u)}')"`:""}></div>
-  <div class="ins-in"><div class="ins-logo">${pic(s.logo||o.logo,o.tag||o.name,"logo")}</div>
-  <div class="ins-txt"><p class="spot-org">${esc(o.name||"")} ${esc(seasonShort(s))}</p><h3>${esc(s.title||seasonShort(s))}</h3><div class="ins-meta">${meta}</div>${a.intro?`<p class="ins-intro">${esc(a.intro)}</p>`:""}${cta}</div></div></a>`;
+  const o=org(s.orgId)||{};const a=appsOf(s);const ext=safeUrl(s.signup);
+  const meta=[s.slots?`${esc(s.slots)} places`:"",s.start?`Début le ${fmtDate(s.start)}`:"",FORMATS[o.format]||"",PLATFORMS[o.platform]||""].filter(Boolean).join(" · ");
+  const join=a.open?`<a class="btn" href="#saison-${esc(s.id)}">Candidater</a>`:ext?`<a class="btn" href="${esc(ext)}" target="_blank" rel="noopener">S'inscrire ↗</a>`:"";
+  return `<article class="ins2">
+  <a class="ins2-logo" href="#saison-${esc(s.id)}" aria-label="${esc(fullSeasonName(s))}">${pic(s.logo||o.logo||orgLogoVal(o),o.tag||o.name,"logo")}</a>
+  <div class="ins2-txt">
+    <a class="ins2-org" href="#org-${esc(o.id||"")}">${pic(orgLogoVal(o),o.tag||o.name,"logo xs")}<span>${esc(o.name||"")} · ${esc(seasonShort(s))}</span></a>
+    <h3><a href="#saison-${esc(s.id)}">${esc(s.title||seasonShort(s))}</a></h3>
+    ${meta?`<p class="ins2-meta">${meta}</p>`:""}
+    ${a.intro?`<p class="ins2-intro">${esc(a.intro)}</p>`:""}
+    <div class="ins2-act"><a class="btn primary" href="#saison-${esc(s.id)}">Voir la saison</a><a class="btn ghost" href="#org-${esc(o.id||"")}">Voir l'ORG</a>${join}</div>
+  </div></article>`;
 }
 function calendarHtml(list){
   const dated=list.filter(s=>s.start).sort((a,b)=>String(a.start).localeCompare(String(b.start))),undated=list.filter(s=>!s.start);
