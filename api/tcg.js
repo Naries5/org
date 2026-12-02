@@ -36,7 +36,7 @@ function readFile(f) {
 const LAUNCH = Date.parse("2026-11-21T14:00:00+01:00");
 // ── Interrupteur de maintenance ── true = TCG fermé aux joueurs, sauf si un admin l'ouvre depuis le jeu (le propriétaire et les admins gardent un bouton d'accès).
 const CLOSED = true;
-const CLOSED_MSG = ["Le TCG d’ORG-Central revient bientôt, entièrement refait !", "Nouveau design, nouvelles animations d’ouverture, et une seule partie par compte : la même sur ordinateur et sur téléphone. Tous les joueurs, ORGs et saisons du wiki seront en cartes, sauf ceux qui ont demandé à ne pas y apparaître.", "Pour la réouverture, chaque joueur recevra 20 boosters et un Sceau mythique offerts.", "La date sera annoncée sur le Discord d’ORG-Central. À très vite !"];
+const CLOSED_MSG = ["Le TCG d’ORG-Central revient bientôt, entièrement refait !", "Nouveau design et une seule partie par compte : la même sur ordinateur et sur téléphone. Tous les joueurs, ORGs et saisons du wiki seront en cartes, sauf ceux qui ont demandé à ne pas y apparaître.", "Pour la réouverture, chaque joueur recevra 20 boosters et un Sceau mythique offerts.", "La date sera annoncée ici, avec un décompte. À très vite !"];
 const loader = (now) => `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORG-Central TCG</title><meta name="description" content="Le TCG d'ORG-Central : toutes les ORG, les saisons et les joueurs du wiki en cartes à collectionner."><link rel="icon" href="/favicon.svg">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0d12;color:#F1ECE4;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:20px}a{color:#EC6A3D}</style></head>
