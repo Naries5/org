@@ -287,7 +287,7 @@ function setTheme(v){
   hueColors(u,r=>{if(setTheme._cur!==token)return;if(!r){reset();return;}root.setProperty("--t1",r.t1);root.setProperty("--t2",r.t2);});
 }
 function themeFor(page,id){
-  setTheme._cur=null;
+  setTheme._cur=null;document.documentElement.dataset.page=page||"";
   if(page==="saison"){const s=season(id);if(s){const o=org(s.orgId)||{};setTheme(s.logo||o.logo);return;}}
   if(page==="org"){const o=org(id);if(o){setTheme(orgLogoVal(o));return;}}
   if(page==="joueur"){const p=player(id);if(p){if(/^#[0-9a-f]{6}$/i.test(p.accent||"")){const r=document.documentElement.style;r.setProperty("--t1",p.accent);r.setProperty("--t2",p.accent);return;}setTheme(p.banner||avatarOf(p));return;}}

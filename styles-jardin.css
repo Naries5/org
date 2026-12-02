@@ -101,3 +101,18 @@ footer.site::before{content:"";position:absolute;left:0;right:0;top:8px;height:3
   nav.main a::before,nav.main a::after{height:22px}
   .hx-t::before,.hx-t::after{height:70px}
 }
+
+
+/* ---- Profils, ORGs et saisons : la page reprend la couleur de la photo ou du logo, comme avant ----
+   Pas de planche sur le nom : le titre garde le style d'origine, teinté par la couleur de la page.
+   Le jardin, lui, se teinte de cette couleur. */
+html[data-page="joueur"] #app h1,html[data-page="org"] #app h1,html[data-page="saison"] #app h1{
+  display:block;padding:0;margin-top:0;background:none!important;border:0!important;box-shadow:none!important;transform:none!important;
+  color:var(--t1)!important;text-shadow:3px 3px 0 #000,0 0 30px color-mix(in srgb,var(--t1) 35%,transparent)!important}
+html[data-page="joueur"] #app h1::before,html[data-page="joueur"] #app h1::after,html[data-page="org"] #app h1::before,html[data-page="org"] #app h1::after,html[data-page="saison"] #app h1::before,html[data-page="saison"] #app h1::after{display:none}
+html[data-page="joueur"] .jd-sky::after,html[data-page="org"] .jd-sky::after,html[data-page="saison"] .jd-sky::after{content:"";position:absolute;inset:0;
+  background:radial-gradient(60% 50% at 25% 15%,color-mix(in srgb,var(--t1) 30%,transparent),transparent 70%),radial-gradient(50% 45% at 85% 35%,color-mix(in srgb,var(--t2) 22%,transparent),transparent 70%);transition:opacity .4s}
+html[data-page="joueur"] .infobox,html[data-page="org"] .infobox,html[data-page="saison"] .infobox{box-shadow:0 0 0 2px color-mix(in srgb,var(--t1) 65%,transparent),0 0 40px color-mix(in srgb,var(--t1) 18%,transparent)!important}
+html[data-page="joueur"] .btn.primary,html[data-page="org"] .btn.primary,html[data-page="saison"] .btn.primary{background:var(--t1)!important;box-shadow:0 3px 0 #000,0 6px 20px color-mix(in srgb,var(--t1) 35%,transparent)!important}
+html[data-page="joueur"] .block-head>h2,html[data-page="org"] .block-head>h2,html[data-page="saison"] .block-head>h2{background:linear-gradient(180deg,color-mix(in srgb,var(--t1) 70%,#fff),var(--t1))}
+html[data-page="joueur"] .pf-tabs [aria-selected="true"],html[data-page="joueur"] thead th,html[data-page="org"] thead th,html[data-page="saison"] thead th{color:var(--t1)!important}
