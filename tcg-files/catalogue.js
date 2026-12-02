@@ -48,6 +48,13 @@
   const TIERS = ["C", "PC", "R", "E", "L", "M"], SCT = { M: 240, L: 100, E: 13 };
   const SC = { part: 10, place: 8, win: 25, host: 10, speed: .5, roblox: .6, orgM: 1.25, orgL: 1.12, recent: 1.15, rep: 3 };
   const partTier = pl => pl === 1 ? "L" : pl && pl <= 5 ? "R" : pl && pl <= 12 ? "PC" : "C";
+  // ORG sans logo : on prend celui de sa saison en cours, sinon de sa dernière saison (comme l'ancien jeu).
+  function orgFallback(d) {
+    d.orgs.forEach((o, i) => { if (o.l) return; let best = null, sc = -1;
+      d.seasons.forEach(se => { if (se.o !== i || !se.l) return; const v = (se.st === "en_cours" ? 1e6 : 0) + (+se.n || 0); if (v > sc) { sc = v; best = se.l; } });
+      if (best) o.l = best; });
+    return d;
+  }
   function score(d) {
     const now = Date.now(), cut = now - 365 * 864e5, yr = new Date().getFullYear();
     const rk = d.orgs.map((o, i) => [o.ns || 0, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
@@ -72,8 +79,8 @@
     return d;
   }
 
-  // Lignes envoyées à la base. opt : identifiants des fiches qui ont refusé (exclues).
-  function rows(d, opt, special) {
+  // Lignes envoyées à la base. opt : fiches à exclure (vide : les retraits se font à la main dans l'admin). ovr : raretés choisies à la main.
+  function rows(d, opt, special, ovr) {
     const P = d.players, S = d.seasons, O = d.orgs, out = [];
     const sName = s => `${(O[s.o] || {}).n || "?"} S${s.n}`;
     const pk = (a, b) => P[b].w - P[a].w || P[b].p - P[a].p || norm(P[a].n).localeCompare(norm(P[b].n));
@@ -81,7 +88,7 @@
     P.forEach((p, i) => { if (p.r && byR[p.r] && !opt.has(p.id)) byR[p.r].push(i); });
     const pj = (i, r) => { const p = P[i]; return { k: "J:" + p.id, r, t: "J", pl: p.id, d: { n: p.n, a: p.a, p: p.p, w: p.w, t: p.t, b: p.b, o: p.o, rank: p.rank } }; };
     const oj = (i, r) => { const o = O[i]; return { k: "O:" + o.id, r, t: "O", og: o.id, d: { n: o.n, a: o.l, ns: o.ns, f: o.f, pf: o.pf } }; };
-    for (const r of ["M", "L", "E"]) { byR[r].sort(pk).forEach(i => out.push(pj(i, r))); O.forEach((o, i) => { if ((o.r || "E") === r && o.ns > 0) out.push(oj(i, r)); }); }
+    for (const r of ["M", "L", "E"]) { byR[r].sort(pk).forEach(i => out.push(pj(i, r))); O.forEach((o, i) => { if ((o.r || "E") === r) out.push(oj(i, r)); }); }
     byR.R.sort(pk).forEach(i => out.push(pj(i, "R")));
     S.forEach(s => { const o = O[s.o] || {}; out.push({ k: "R:" + s.id, r: "R", t: "R", og: o.id, se: s.id,
       d: { n: s.t || sName(s), s: sName(s), o: o.n, a: s.l || o.l, y: s.y, c: s.c, w: s.w.map(i => P[i] && P[i].n).filter(Boolean), st: s.st } }); });
@@ -96,10 +103,11 @@
     const sec = []; ["M", "L", "E", "R"].forEach(r => byR[r].forEach(i => { if (P[i].g) { const c = pj(i, "S"); c.k = "S:" + P[i].id; c.d.base = r; sec.push(c); } }));
     sec.forEach((c, k) => { c.no = `SEC ${String(k + 1).padStart(3, "0")}/${sec.length}`; });
     out.push(...sec);
+    (ovr ? Object.keys(ovr) : []).forEach(k => { const c = out.find(x => x.k === k); if (c && c.r !== "S" && ovr[k] !== c.r) { c.d.auto = c.r; c.r = ovr[k]; } });
     const seen = new Set(); return out.filter(c => !seen.has(c.k) && seen.add(c.k));
   }
 
-  async function build(get, opt, special) { return rows(score(shape(await fetchAll(get))), opt || new Set(), special); }
+  async function build(get, opt, special, ovr) { return rows(score(orgFallback(shape(await fetchAll(get)))), opt || new Set(), special, ovr); }
   root.TCG_CATALOGUE = { build, shape, score, rows };
   if (typeof module !== "undefined") module.exports = root.TCG_CATALOGUE;
 })(typeof window !== "undefined" ? window : globalThis);

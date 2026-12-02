@@ -3,16 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0c1820">
+<meta name="theme-color" content="#16271f">
 <title>ORG-Central TCG</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/tcg-files/jeu.css?v=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tcg-files/jeu.css?v=2">
 </head>
 <body>
-<div class="sky" aria-hidden="true"><i class="moon"></i><i class="stars"></i><i class="sea"></i></div>
+<div class="sky" aria-hidden="true">
+  <!-- Îles-jardins suspendues, dessinées à la main en SVG -->
+  <svg class="isles" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#21463a"/><stop offset="1" stop-color="#0f251d" stop-opacity="0"/></linearGradient>
+      <linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ee6dc" stop-opacity=".55"/><stop offset="1" stop-color="#8ee6dc" stop-opacity="0"/></linearGradient>
+    </defs>
+    <g opacity=".75">
+      <path d="M60 300c60-26 170-26 230 0-10 40-50 70-80 140-12 28-30 70-40 20-10-40-60-60-110-160z" fill="url(#rock)"/>
+      <path d="M52 300c70-30 176-30 246 0-20 12-226 12-246 0z" fill="#2f6a42"/>
+      <circle cx="120" cy="282" r="22" fill="#2c6340"/><circle cx="150" cy="270" r="30" fill="#337548"/><circle cx="196" cy="284" r="20" fill="#2c6340"/>
+      <rect x="230" y="304" width="7" height="190" fill="url(#fall)"/>
+      <path d="M110 316c4 40-6 70 2 110M170 318c-4 30 6 60-2 90M250 312c3 26-4 40 0 60" stroke="#2a5a3a" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+    <g opacity=".55">
+      <path d="M880 170c50-20 150-20 200 0-14 34-44 54-70 110-10 22-22 52-30 10-8-30-50-40-100-120z" fill="url(#rock)"/>
+      <path d="M874 170c60-24 152-24 212 0-18 10-194 10-212 0z" fill="#2f6a42"/>
+      <circle cx="930" cy="154" r="18" fill="#2c6340"/><circle cx="960" cy="146" r="24" fill="#337548"/><circle cx="1010" cy="156" r="16" fill="#2c6340"/>
+      <rect x="905" y="174" width="5" height="150" fill="url(#fall)"/>
+      <path d="M960 186c3 30-5 50 1 80M1040 182c-3 20 4 40-1 60" stroke="#2a5a3a" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+    <g opacity=".35">
+      <path d="M620 520c40-16 110-16 150 0-10 26-34 40-52 84-8 18-16 40-22 8-6-24-40-32-76-92z" fill="url(#rock)"/>
+      <path d="M614 520c46-18 116-18 162 0-14 8-148 8-162 0z" fill="#2f6a42"/>
+      <circle cx="680" cy="508" r="16" fill="#337548"/><circle cx="712" cy="512" r="12" fill="#2c6340"/>
+    </g>
+  </svg>
+  <i class="mist"></i><i class="ff"></i>
+</div>
 
 <header class="hud" id="hud" hidden>
   <a class="me" href="#profil" id="hud-me" aria-label="Mon profil"><span class="av" id="hud-av"></span><b id="hud-name"></b></a>
@@ -23,7 +51,7 @@
 </header>
 
 <nav class="tabs" id="tabs" hidden aria-label="Navigation du jeu">
-  <a href="#camp" data-tab="camp"><i class="ic ic-hut"></i><span>Camp</span></a>
+  <a href="#camp" data-tab="camp"><i class="ic ic-leaf"></i><span>Jardin</span></a>
   <a href="#collection" data-tab="collection"><i class="ic ic-cards"></i><span>Cartes</span></a>
   <a href="#albums" data-tab="albums"><i class="ic ic-book"></i><span>Albums</span></a>
   <a href="#echanges" data-tab="echanges"><i class="ic ic-swap"></i><span>Échanges</span><em class="dot" id="tab-tr" hidden></em></a>
@@ -34,7 +62,7 @@
 
 <button class="chat-btn" id="chat-btn" type="button" hidden aria-label="Ouvrir le tchat"><i class="ic ic-chat"></i><em class="dot" id="chat-dot" hidden></em></button>
 <aside class="chat" id="chat" hidden aria-label="Tchat">
-  <header><b>Tchat de l'île</b><button type="button" class="x" id="chat-x" aria-label="Fermer">×</button></header>
+  <header><b>Tchat du jardin</b><button type="button" class="x" id="chat-x" aria-label="Fermer">×</button></header>
   <div class="chat-list" id="chat-list"></div>
   <form class="chat-form" id="chat-form"><input id="chat-in" maxlength="300" autocomplete="off" placeholder="Écrire un message"><button class="btn sm" type="submit">Envoyer</button></form>
 </aside>
@@ -43,7 +71,7 @@
 <div class="open" id="open" hidden role="dialog" aria-modal="true" aria-label="Ouverture de booster"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="/tcg-files/speciales.js?v=1" charset="utf-8"></script>
-<script src="/tcg-files/jeu.js?v=1" charset="utf-8"></script>
+<script src="/tcg-files/speciales.js?v=2" charset="utf-8"></script>
+<script src="/tcg-files/jeu.js?v=2" charset="utf-8"></script>
 </body>
 </html>

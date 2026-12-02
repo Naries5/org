@@ -5,12 +5,13 @@
 --   • des tables public.tcg2_* (catalogue, parties, cartes possédées, marché, échanges, tchat, grands tirages, réglages) ;
 --   • un schéma privé tcg2x (fonctions internes, inaccessibles depuis le site) ;
 --   • des fonctions public.tcg2_* : la SEULE façon de modifier une partie.
--- Les anciennes tables tcg_* ne sont plus utilisées par le jeu, mais restent en place (sauf tcg_optout, relue pour les refus).
+-- Les anciennes tables tcg_* ne sont plus utilisées par le jeu, mais restent en place.
 --
 -- Principe : le navigateur ne fait que demander (« ouvrir un booster », « acheter cette annonce »…).
 -- Chaque demande verrouille la partie du joueur le temps de l'opération : dix onglets ouverts en même temps
 -- ne peuvent pas ouvrir plus de boosters que la réserve, ni donner deux fois la même carte.
 -- Une seule partie par compte, la même sur PC et sur téléphone.
+-- Aucune carte n'est retirée automatiquement : les retraits (refus d'un joueur) se font à la main dans l'admin du jeu.
 -- Le jeu reste fermé aux joueurs (tcg2_config.open = false) : seuls les admins peuvent jouer tant qu'il n'est pas ouvert.
 
 create schema if not exists tcg2x;
@@ -45,6 +46,8 @@ create table if not exists public.tcg2_cards (
   sync text,
   updated_at timestamptz default now()
 );
+-- removed : carte retirée À LA MAIN par un admin (rien n'est retiré automatiquement).
+alter table public.tcg2_cards add column if not exists removed boolean not null default false;
 create index if not exists tcg2_cards_draw on public.tcg2_cards (r) where active;
 create index if not exists tcg2_cards_pl on public.tcg2_cards (player_id);
 create index if not exists tcg2_cards_se on public.tcg2_cards (season_id);
@@ -783,50 +786,60 @@ begin
   return n;
 end $$;
 
--- Envoi du catalogue par paquets (généré dans le jeu à partir du wiki). Les raretés choisies à la main sont gardées.
+-- Envoi du catalogue par paquets (généré dans le jeu à partir du wiki). Les raretés choisies à la main sont gardées,
+-- les cartes retirées à la main restent retirées.
 create or replace function public.tcg2_admin_cards(rows jsonb, sync text) returns int language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   perform tcg2x.admin();
   insert into tcg2_cards (k, r, r_auto, t, player_id, org_id, season_id, no, d, active, sync, updated_at)
-  select x->>'k', x->>'r', x->>'r', x->>'t', x->>'pl', x->>'og', x->>'se', x->>'no', coalesce(x->'d', '{}'),
-         not exists (select 1 from tcg_optout o where o.player_id = x->>'pl'), sync, now()
+  select x->>'k', x->>'r', x->>'r', x->>'t', x->>'pl', x->>'og', x->>'se', x->>'no', coalesce(x->'d', '{}'), true, sync, now()
   from jsonb_array_elements(rows) x
   on conflict (k) do update set
     r = case when tcg2_cards.r_fixed then tcg2_cards.r else excluded.r end,
     r_auto = excluded.r_auto, t = excluded.t, player_id = excluded.player_id, org_id = excluded.org_id, season_id = excluded.season_id,
     no = excluded.no, d = excluded.d, sync = excluded.sync, updated_at = now(),
-    active = tcg2_cards.active or excluded.active;
+    active = not tcg2_cards.removed;
   get diagnostics n = row_count;
   return n;
 end $$;
 
--- Fin de l'envoi : les cartes absentes du nouveau catalogue et celles des joueurs qui ont refusé sont retirées.
+-- Fin de l'envoi : seules les cartes qui n'existent plus dans le wiki (fiche, saison ou ORG supprimée) sortent du tirage.
 create or replace function public.tcg2_admin_cards_done(sync text) returns jsonb language plpgsql security definer set search_path = public as $$
 declare gone text[]; n int;
 begin
   perform tcg2x.admin();
   if (select count(*) from tcg2_cards where tcg2_cards.sync = tcg2_admin_cards_done.sync) < 100 then raise exception 'Catalogue incomplet, rien n''a été retiré.'; end if;
-  select array_agg(k) into gone from tcg2_cards where active and (tcg2_cards.sync is distinct from tcg2_admin_cards_done.sync
-    or player_id in (select player_id from tcg_optout));
+  select array_agg(k) into gone from tcg2_cards where active and tcg2_cards.sync is distinct from tcg2_admin_cards_done.sync;
   n := tcg2x.deactivate(coalesce(gone, '{}'));
   update tcg2_config set cat = tcg2_admin_cards_done.sync, updated_at = now() where id = 1;
   return jsonb_build_object('active', (select count(*) from tcg2_cards where active), 'removed', n);
 end $$;
 
--- Valider (ou annuler) un refus d'apparaître dans le TCG.
+-- Retirer (ou remettre) À LA MAIN toutes les cartes d'une fiche joueur. Les exemplaires possédés sont remboursés.
 create or replace function public.tcg2_admin_optout(pid text, refuse boolean) returns jsonb language plpgsql security definer set search_path = public as $$
 declare n int := 0;
 begin
   perform tcg2x.admin();
+  update tcg2_cards set removed = refuse where player_id = pid;
   if refuse then
-    insert into tcg_optout (player_id, user_id) values (pid, auth.uid()) on conflict (player_id) do nothing;
     n := tcg2x.deactivate(coalesce((select array_agg(k) from tcg2_cards where player_id = pid), '{}'));
   else
-    delete from tcg_optout where player_id = pid;
-    update tcg2_cards set active = true, updated_at = now() where player_id = pid and not active;
+    update tcg2_cards set active = true, updated_at = now() where player_id = pid and not active and sync = (select split_part(cat, '~', 1) from tcg2_config where id = 1);
     get diagnostics n = row_count;
   end if;
+  update tcg2_config set cat = split_part(coalesce(cat, ''), '~', 1) || '~' || extract(epoch from now())::bigint, updated_at = now() where id = 1;
+  return jsonb_build_object('cards', n);
+end $$;
+
+-- Retirer (ou remettre) À LA MAIN une seule carte.
+create or replace function public.tcg2_admin_remove(key text, refuse boolean) returns jsonb language plpgsql security definer set search_path = public as $$
+declare n int := 0;
+begin
+  perform tcg2x.admin();
+  update tcg2_cards set removed = refuse where k = key;
+  if refuse then n := tcg2x.deactivate(array[key]);
+  else update tcg2_cards set active = true, updated_at = now() where k = key and not active; get diagnostics n = row_count; end if;
   update tcg2_config set cat = split_part(coalesce(cat, ''), '~', 1) || '~' || extract(epoch from now())::bigint, updated_at = now() where id = 1;
   return jsonb_build_object('cards', n);
 end $$;

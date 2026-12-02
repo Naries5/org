@@ -160,10 +160,13 @@ function cardHTML(c, o = {}) {
   </div><i class="holo"></i></div>`;
 }
 const BACK = `<div class="back"><svg viewBox="0 0 64 64" aria-hidden="true">${torchSvg()}</svg></div>`;
-function torchSvg() { return `<path d="M29 30h6l-2 30h-2z" fill="#3a2010"/><path d="M26 27h12l-1.5 5h-9z" fill="#5a3d25"/><path d="M32 4c6 8 10 12 8 19-1 3-4 5-8 5s-7-2-8-5c-2-6 2-9 4-13 1 3 2 4 4 5-1-4 0-7 0-11z" fill="#ffbf2e"/><path d="M32 13c3 5 5 7 4 11-.5 2-2 3-4 3s-3.5-1-4-3c-.7-3 1.5-5 2.5-7 .5 1.5 1 2 1.5 2.5-.3-2.2 0-4.3 0-6.5z" fill="#fff3c4"/>`; }
+function torchSvg() { // emblème du jeu : une fleur de lotus entre deux feuilles
+  return `<path d="M10 44c8-2 15 0 22 6-9 2-16 0-22-6zM54 44c-8-2-15 0-22 6 9 2 16 0 22-6z" fill="#6cc56f"/><path d="M8 40c10-12 20-10 24 4-10 4-18 2-24-4zM56 40c-10-12-20-10-24 4 10 4 18 2 24-4z" fill="#3f9a5c"/>
+    <path d="M32 6c7 9 9 20 0 34-9-14-7-25 0-34z" fill="#ffb3cb"/><path d="M14 20c11 0 17 8 18 20-12 0-17-8-18-20zM50 20c-11 0-17 8-18 20 12 0 17-8 18-20z" fill="#ff8fb0"/>
+    <path d="M32 14c3 6 4 14 0 24-4-10-3-18 0-24z" fill="#ffd3e1"/><circle cx="32" cy="38" r="4.5" fill="#ffe08a"/>`; }
 function packHTML(kind, o = {}) { const p = PACKS[kind];
   return `<button type="button" class="pack ${kind}${o.cls ? " " + o.cls : ""}" data-pack="${kind}" ${o.dis ? "disabled" : ""} aria-label="Ouvrir : ${esc(p.n)}">
-    <span class="body"><span class="shine"></span><span class="top">${p.top}</span><span class="emb"><svg viewBox="0 0 64 64">${torchSvg()}</svg></span><span class="lbl">${esc(p.n)}</span></span>${o.badge ? `<span class="badge">${o.badge}</span>` : ""}</button>`; }
+    <span class="body"><span class="leafpat"></span><span class="shine"></span><span class="top">${p.top}</span><span class="emb"><svg viewBox="0 0 64 64">${torchSvg()}</svg></span><span class="lbl">${esc(p.n)}</span></span>${o.badge ? `<span class="badge">${o.badge}</span>` : ""}</button>`; }
 
 // Inclinaison qui suit le doigt / la souris
 document.addEventListener("pointermove", e => {
@@ -236,7 +239,7 @@ async function loadDrops() {
   const box = $("#drops"); if (!box) return;
   if (!DROPS || Date.now() - DROPS_AT > 30000) { try { const r = await SB.from("tcg2_drops").select("name,k,r,created_at").order("created_at", { ascending: false }).limit(10); DROPS = r.data || []; DROPS_AT = Date.now(); } catch (e) { DROPS = []; } }
   const l = DROPS.filter(x => BY[x.k]);
-  box.innerHTML = l.length ? l.map(x => `<li>${gem(x.r)}<span><b>${esc(x.name)}</b> a tiré <a href="#" data-card="${esc(x.k)}">${esc(BY[x.k].d.n)}</a></span><time>${ago(x.created_at)}</time></li>`).join("") : `<li class="muted">Personne n'a encore tiré de légendaire. À toi de jouer.</li>`;
+  box.innerHTML = l.length ? l.map(x => `<li>${gem(x.r)}<span><b>${esc(x.name)}</b> a tiré <a href="#" data-card="${esc(x.k)}">${esc(BY[x.k].d.n)}</a></span><time>${ago(x.created_at)}</time></li>`).join("") : `<li class="muted">Personne n'a encore tiré de légendaire. À toi de cueillir la première.</li>`;
   $$("[data-card]", box).forEach(a => a.onclick = e => { e.preventDefault(); openCard(a.dataset.card); });
 }
 
@@ -277,6 +280,7 @@ async function reveal(ov, cards, kind) {
       const lv = RI(x.c.r); setTimeout(() => SFX.reveal(x.c.r), 120);
       word.classList.remove("go"); glow.classList.remove("go");
       if (lv >= 3) { ov.style.setProperty("--rc", `var(--r-${x.c.r})`); word.textContent = RAR[x.c.r].toUpperCase(); void word.offsetWidth; word.classList.add("go"); glow.classList.add("go"); }
+      if (lv >= 3 && !reduced()) petals(ov, x.c.r, lv >= 5 ? 46 : lv >= 4 ? 30 : 16);
       if (lv >= 4) { const f = $(".flash", ov); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); ov.classList.remove("quake"); void ov.offsetWidth; ov.classList.add("quake"); }
       hint.textContent = i < cards.length - 1 ? "Touche pour la carte suivante" : "Touche pour voir le résumé";
     } else {
@@ -286,6 +290,11 @@ async function reveal(ov, cards, kind) {
     }
   };
   ov.onclick = e => { if (e.target.closest(".skip")) return; step(); };
+}
+function petals(ov, r, n) {
+  const p = document.createElement("div"); p.className = "petals";
+  p.innerHTML = Array.from({ length: n }, () => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--dx:${(Math.random() * 200 - 100).toFixed(0)}px;--t:${(2.4 + Math.random() * 2.4).toFixed(2)}s;--d:${(Math.random() * .8).toFixed(2)}s;--pc:${Math.random() < .5 ? `var(--r-${r})` : "var(--petal)"}"></i>`).join("");
+  ov.appendChild(p); setTimeout(() => p.remove(), 6000);
 }
 function recap(ov, cards, kind) {
   ov.onclick = null; ov.classList.remove("quake");
@@ -342,7 +351,8 @@ function openCard(k, ctx = {}) {
       ${n > 1 ? `<button class="btn green sm" id="rc1"><i class="ic ic-recycle"></i>Recycler 1 doublon (+${RECYCLE[c.r]})</button>` : ""}
       ${n > 2 ? `<button class="btn green sm" id="rcall">Recycler ${n - 1} doublons (+${nf((n - 1) * RECYCLE[c.r])})</button>` : ""}
       <button class="btn blue sm" id="sell"><i class="ic ic-stall"></i>Vendre au marché</button></div>` : ""}
-    ${ST.admin ? `<div class="acts"><label class="row small"><span class="muted">Rareté (admin)</span><select class="in" id="adm-r" style="width:auto;min-height:34px">${["", ...LAD].map(r => `<option value="${r}" ${r === "" ? "" : r === c.r ? "selected" : ""}>${r ? RAR[r] : "Automatique"}</option>`).join("")}</select></label></div>` : ""}
+    ${ST.admin ? `<div class="acts"><label class="row small"><span class="muted">Rareté (admin)</span><select class="in" id="adm-r" style="width:auto;min-height:34px">${["", ...LAD].map(r => `<option value="${r}" ${r === "" ? "" : r === c.r ? "selected" : ""}>${r ? RAR[r] : "Automatique"}</option>`).join("")}</select></label>
+      <button class="btn red xs" id="adm-rm">Retirer du jeu</button></div>` : ""}
   </div></div>`);
   $$("[data-t]", box).forEach(b => b.onclick = async () => {
     const t = b.dataset.t, list = ST[t].slice(), i = list.indexOf(k);
@@ -353,6 +363,8 @@ function openCard(k, ctx = {}) {
   if ($("#rc1")) $("#rc1").onclick = rc(1);
   if ($("#rcall")) $("#rcall").onclick = rc(n - 1);
   if ($("#sell")) $("#sell").onclick = () => sellForm(k);
+  const rmb = $("#adm-rm"); if (rmb) rmb.onclick = async () => { if (!confirm(`Retirer « ${d.n} » du TCG ? Les joueurs qui l'ont sont remboursés.`)) return;
+    if (await act("tcg2_admin_remove", { key: k, refuse: true })) { toast("Carte retirée du jeu."); closeModal(); await loadAll(); route(); } };
   const ar = $("#adm-r"); if (ar) ar.onchange = async () => { if (await act("tcg2_admin_rarity", { key: k, rarity: ar.value || null })) toast("Rareté enregistrée. Elle s'appliquera au prochain chargement du catalogue."); };
 }
 function refreshUnder() { const p = page(); if (p === "collection") renderCollection(true); else if (p === "album") renderAlbum(); else if (p === "camp") renderCamp(true); }
@@ -453,7 +465,7 @@ async function renderMissions() {
   const now = Date.now() + OFF, p = new Date(now), endDay = new Date(p.toLocaleString("en-US", { timeZone: "Europe/Paris" }));
   const msLeft = (24 * 3600 - (endDay.getHours() * 3600 + endDay.getMinutes() * 60 + endDay.getSeconds())) * 1000;
   const dow = (endDay.getDay() + 6) % 7, wkLeft = msLeft + (6 - dow) * 864e5;
-  V().innerHTML = `<p><a href="#camp" class="small">← Camp</a></p><div class="ptitle"><h1>Missions</h1></div><div class="cols">
+  V().innerHTML = `<p><a href="#camp" class="small">← Jardin</a></p><div class="ptitle"><h1>Missions</h1></div><div class="cols">
     <section class="panel"><div class="row"><h2 class="grow">Aujourd'hui</h2><span class="muted small">encore <span data-end="${now + msLeft}"></span></span></div>
       <div class="list">${MIS.map(m => misItem(m, ST.day_done)).join("")}</div><p class="small muted">Les 3 réussies : un booster en plus dans ta réserve${ST.day_bonus ? " (gagné !)" : ""}.</p></section>
     <section class="panel"><div class="row"><h2 class="grow">Cette semaine</h2><span class="muted small">encore <span data-end="${now + wkLeft}"></span></span></div>
@@ -489,7 +501,7 @@ async function renderAch() {
   const m = metrics(), list = ACH.map(([id, t, d, f, n, rw, sc, hid]) => ({ id, t, d, n, rw, sc, hid, cur: Math.min(n, m[f] || 0), done: !!ST.ach[id] }));
   const done = list.filter(a => a.done).length;
   list.sort((a, b) => a.done - b.done || b.cur / b.n - a.cur / a.n);
-  V().innerHTML = `<p><a href="#camp" class="small">← Camp</a></p><div class="ptitle"><h1>Succès</h1><span class="sub">${done} / ${list.length}</span></div>
+  V().innerHTML = `<p><a href="#camp" class="small">← Jardin</a></p><div class="ptitle"><h1>Succès</h1><span class="sub">${done} / ${list.length}</span></div>
     <div class="list">${list.map(a => { const hide = a.hid && !a.done; return `<div class="item${a.done ? " done" : ""}"><span class="ico"><i class="ic ${a.done ? "ic-trophy" : hide ? "ic-lock" : "ic-trophy"}"></i></span>
       <div class="txt"><b>${hide ? "Succès caché" : esc(a.t)}</b><small>${hide ? "À toi de le découvrir." : esc(a.d)}${a.done ? " · débloqué " + ago(ST.ach[a.id]) : ""}</small>${!a.done && !hide && a.n > 1 ? `<div class="bar"><i style="width:${a.cur / a.n * 100}%"></i></div>` : ""}</div>
       <div style="text-align:right">${coinHTML(a.rw)}${a.sc ? `<div class="small muted">+ un Sceau</div>` : ""}</div></div>`; }).join("")}</div>`;
@@ -500,7 +512,7 @@ const BOARDS = [["uniq", "Cartes", "cartes différentes"], ["myth", "Mythiques",
 let BK = "uniq";
 async function renderBoard() {
   const B = BOARDS.find(b => b[0] === BK);
-  V().innerHTML = `<p><a href="#camp" class="small">← Camp</a></p><div class="ptitle"><h1>Classement</h1></div>
+  V().innerHTML = `<p><a href="#camp" class="small">← Jardin</a></p><div class="ptitle"><h1>Classement</h1></div>
     <div class="seg">${BOARDS.map(b => `<button data-k="${b[0]}" class="${b[0] === BK ? "on" : ""}">${b[1]}</button>`).join("")}</div><div class="list" id="bd"><div class="empty">Chargement…</div></div>`;
   $$(".seg button", V()).forEach(b => b.onclick = () => { BK = b.dataset.k; renderBoard(); });
   let r; try { r = await rpc("tcg2_board", { kind: BK }); } catch (e) { $("#bd").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
@@ -683,7 +695,7 @@ function sellForm(k) {
 
 /* ---------- Boutique (blague) ---------- */
 async function renderShop() {
-  V().innerHTML = `<p><a href="#camp" class="small">← Camp</a></p><div class="ptitle"><h1>Offres spéciales</h1></div>
+  V().innerHTML = `<p><a href="#camp" class="small">← Jardin</a></p><div class="ptitle"><h1>Offres spéciales</h1></div>
     <div class="cols">${[["Sac de 10 000 coquillages", "4,99 €"], ["Pass de saison Immunité", "9,99 €"], ["Idol garantie (vraie)", "19,99 €"], ["Pack « J'ai gagné ma saison »", "49,99 €"]].map(([t, p]) => `<section class="panel"><h2>${t}</h2><p class="muted">Une offre exceptionnelle, rien que pour toi.</p><button class="btn" data-troll>${p}</button></section>`).join("")}</div>`;
   $$("[data-troll]").forEach(b => b.onclick = async () => { const msg = ["Ici, rien ne s'achète avec de l'argent. Juste avec de la patience.", "Toujours non.", "On t'a dit non.", "Tu insistes vraiment ?", "Bon, tiens, un succès pour la peine."];
     const r = await act("tcg2_troll"); if (r) toast(msg[Math.min(msg.length - 1, (ST.troll || 1) - 1)]); });
@@ -715,9 +727,9 @@ async function renderAdmin() {
     <section class="panel"><h2>Ouverture du jeu</h2><p>${cfg.open ? "<b>Le jeu est ouvert</b> à tous les joueurs connectés." : "<b>Le jeu est fermé.</b> Seuls les admins peuvent jouer (pour tester)."}</p>
       <div class="acts">${cfg.open ? `<button class="btn red" id="ad-close">Fermer le jeu</button>` : `<button class="btn green" id="ad-open">Ouvrir le jeu à tous</button>`}</div>
       <p class="small muted">Avant d'ouvrir : mets le catalogue à jour, puis efface les parties de test (en bas).</p></section>
-    <section class="panel"><h2>Catalogue</h2><p>${nf(CARDS.length)} cartes en jeu. Le catalogue se calcule à partir du wiki (joueurs, ORGs, saisons) ; les fiches qui ont refusé sont exclues.</p>
+    <section class="panel"><h2>Catalogue</h2><p>${nf(CARDS.length)} cartes en jeu. Le catalogue se calcule à partir du wiki actuel (joueurs, ORGs, saisons ; Survisland n'y est pas), avec les mêmes règles de rareté qu'avant. Les cartes que tu as retirées à la main restent retirées.</p>
       <div class="acts"><button class="btn blue" id="ad-cat">Mettre à jour depuis le wiki</button></div><p class="small" id="ad-cat-s"></p></section>
-    <section class="panel"><h2>Refus d'apparaître</h2><div id="ad-opt" class="list"><p class="muted">Chargement…</p></div></section>
+    <section class="panel"><h2>Demandes de retrait</h2><div id="ad-opt" class="list"><p class="muted">Chargement…</p></div></section>
     <section class="panel"><h2>Tests</h2><div class="acts"><button class="btn wood sm" id="ad-boost">Me donner des boosters et 1 000 coquillages</button><button class="btn wood sm" id="ad-reset">Remettre ma partie à zéro</button></div>
       <div class="sp"></div><h2>Avant la réouverture</h2><div class="warnbox">Efface toutes les parties (cartes, coquillages, échanges, marché, tchat). Le catalogue est gardé. Irréversible.</div>
       <div class="row"><input class="in grow" id="ad-wipe-t" placeholder="Écris TOUT EFFACER"><button class="btn red" id="ad-wipe">Effacer</button></div></section></div>`;
@@ -729,16 +741,19 @@ async function renderAdmin() {
   $("#ad-wipe").onclick = async () => { const t = $("#ad-wipe-t").value.trim(); if (t !== "TOUT EFFACER") { toast("Écris exactement TOUT EFFACER.", "err"); return; }
     if (confirm("Effacer TOUTES les parties ? Irréversible.") && await act("tcg2_admin_wipe", { confirm: t })) { toast("Toutes les parties sont effacées."); await re(); } };
   $("#ad-cat").onclick = syncCatalogue;
-  // Refus : demandes envoyées depuis la page du TCG fermé (tickets) + refus déjà validés
-  const [tk, op] = await Promise.all([SB.from("tickets").select("id,data,status,created_at").eq("data->>tcgOptOut", "true").order("created_at", { ascending: false }).limit(200), SB.from("tcg_optout").select("player_id,created_at")]);
-  const done = new Set((op.data || []).map(x => x.player_id)), seen = new Set();
-  const reqs = (tk.data || []).filter(t => t.data && t.data.playerId && !seen.has(t.data.playerId) && seen.add(t.data.playerId));
-  const nm = id => { const c = BY["J:" + id] || BY["S:" + id]; return c ? c.d.n : (reqs.find(t => t.data.playerId === id) || {}).data?.message?.match(/« (.*?) »/)?.[1] || id; };
-  const todo = reqs.filter(t => !done.has(t.data.playerId));
-  $("#ad-opt").innerHTML = (todo.length ? todo.map(t => `<div class="item"><div class="txt"><b>${esc(nm(t.data.playerId))}</b><small>Discord : ${esc(t.data.discord || "?")} · ${ago(t.created_at)}${t.data.anonymous ? " · sans compte" : ""}</small></div><button class="btn green xs" data-opt="${esc(t.data.playerId)}">Valider le refus</button></div>`).join("") : `<p class="muted">Aucune demande en attente.</p>`)
-    + `<details style="margin-top:10px"><summary class="small">${plural(done.size, "refus validé", "refus validés")}</summary><div class="list" style="margin-top:8px">${[...done].map(id => `<div class="item"><div class="txt"><b>${esc(nm(id))}</b><small>${esc(id)}</small></div><button class="btn wood xs" data-unopt="${esc(id)}">Remettre dans le jeu</button></div>`).join("")}</div></details>`;
-  $$("[data-opt]").forEach(b => b.onclick = async () => { b.disabled = true; const r = await act("tcg2_admin_optout", { pid: b.dataset.opt, refuse: true }); if (r) { toast(`Refus validé : ${r.cards} cartes retirées, les joueurs qui les avaient sont remboursés.`); await re(); } else b.disabled = false; });
-  $$("[data-unopt]").forEach(b => b.onclick = async () => { if (!confirm("Remettre cette fiche dans le TCG ? Ne le fais que si la personne l'a demandé.")) return; const r = await act("tcg2_admin_optout", { pid: b.dataset.unopt, refuse: false }); if (r) { toast("Fiche remise dans le jeu."); await re(); } });
+  // Demandes de retrait (envoyées depuis la page du TCG fermé). Rien n'est retiré automatiquement : c'est l'admin qui décide, à la main.
+  const [tk, rm] = await Promise.all([SB.from("tickets").select("id,data,status,created_at").eq("data->>tcgOptOut", "true").order("created_at", { ascending: false }).limit(200),
+    SB.from("tcg2_cards").select("k,player_id,d").eq("removed", true).limit(1000)]);
+  const gone = {}; (rm.data || []).forEach(c => { const id = c.player_id || c.k; (gone[id] = gone[id] || { n: 0, name: c.d && c.d.n, k: c.k }).n++; });
+  const seen = new Set(), reqs = (tk.data || []).filter(t => t.data && t.data.playerId && !seen.has(t.data.playerId) && seen.add(t.data.playerId));
+  const nm = id => { const c = BY["J:" + id] || BY["S:" + id]; return c ? c.d.n : (gone[id] && gone[id].name) || ((reqs.find(t => t.data.playerId === id) || {}).data?.message?.match(/« (.*?) »/)?.[1]) || id; };
+  const todo = reqs.filter(t => !gone[t.data.playerId]);
+  $("#ad-opt").innerHTML = `<p class="small muted" style="margin:0 0 8px">Rien n'est retiré automatiquement. Vérifie la demande (Discord), puis retire les cartes à la main. Les joueurs qui les avaient sont remboursés en coquillages. Pour retirer une seule carte : ouvre-la, bouton « Retirer du jeu ».</p>`
+    + (todo.length ? todo.map(t => `<div class="item"><div class="txt"><b>${esc(nm(t.data.playerId))}</b><small>Discord : ${esc(t.data.discord || "?")} · ${ago(t.created_at)}${t.data.anonymous ? " · sans compte" : ""}</small></div><button class="btn red xs" data-opt="${esc(t.data.playerId)}">Retirer ses cartes</button></div>`).join("") : `<p class="muted">Aucune demande en attente.</p>`)
+    + `<details style="margin-top:10px"><summary class="small">Cartes retirées (${Object.keys(gone).length})</summary><div class="list" style="margin-top:8px">${Object.entries(gone).map(([id, g]) => `<div class="item"><div class="txt"><b>${esc(nm(id))}</b><small>${plural(g.n, "carte")}</small></div><button class="btn wood xs" ${g.n === 1 && !BY["J:" + id] && g.k ? `data-unk="${esc(g.k)}"` : `data-unopt="${esc(id)}"`}>Remettre dans le jeu</button></div>`).join("")}</div></details>`;
+  $$("[data-opt]").forEach(b => b.onclick = async () => { if (!confirm(`Retirer toutes les cartes de ${nm(b.dataset.opt)} du TCG ?`)) return; b.disabled = true; const r = await act("tcg2_admin_optout", { pid: b.dataset.opt, refuse: true }); if (r) { toast(`Cartes retirées (${r.cards}). Les joueurs qui les avaient sont remboursés.`); await re(); } else b.disabled = false; });
+  $$("[data-unopt]").forEach(b => b.onclick = async () => { if (!confirm("Remettre ces cartes dans le TCG ?")) return; if (await act("tcg2_admin_optout", { pid: b.dataset.unopt, refuse: false })) { toast("Cartes remises dans le jeu."); await re(); } });
+  $$("[data-unk]").forEach(b => b.onclick = async () => { if (await act("tcg2_admin_remove", { key: b.dataset.unk, refuse: false })) { toast("Carte remise dans le jeu."); await re(); } });
 }
 async function syncCatalogue() {
   const s = $("#ad-cat-s"), b = $("#ad-cat"); b.disabled = true;
@@ -746,8 +761,9 @@ async function syncCatalogue() {
     s.textContent = "Lecture du wiki…";
     if (!window.TCG_CATALOGUE) await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "/tcg-files/catalogue.js?v=1"; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
     const get = async (t, from) => { const r = await fetch(`/api/data?t=${t}&from=${from}`); if (!r.ok) throw new Error("wiki " + t); return r.json(); };
-    const opt = new Set(((await SB.from("tcg_optout").select("player_id")).data || []).map(x => x.player_id));
-    const rows = await window.TCG_CATALOGUE.build(get, opt, window.TCG_SPECIAL || []);
+    // Raretés choisies à la main dans l'ancien jeu (mêmes règles qu'avant). Aucun retrait automatique : les retraits se font à la main.
+    const ovr = {}; try { const r = await SB.from("tcg_rarity").select("card,rarity,updated_at"); (r.data || []).forEach(x => { if (Date.parse(x.updated_at) >= Date.parse("2026-11-21T09:15:00Z")) ovr[x.card] = x.rarity; }); } catch (e) {}
+    const rows = await window.TCG_CATALOGUE.build(get, new Set(), window.TCG_SPECIAL || [], ovr);
     const sync = "c" + Date.now().toString(36);
     for (let i = 0; i < rows.length; i += 1500) { s.textContent = `Envoi : ${nf(Math.min(rows.length, i + 1500))} / ${nf(rows.length)} cartes…`; await rpc("tcg2_admin_cards", { rows: rows.slice(i, i + 1500), sync }); }
     const r = await rpc("tcg2_admin_cards_done", { sync });
