@@ -621,7 +621,8 @@ function orgCard(o){
 }
 function playerCard(p){
   const h=historyOf(p.id);const wins=h.filter(x=>isSeasonWinner(x.s,x.c)).length;const aw=awardsOf(p.id).length;
-  const card=`<a class="card" href="#joueur-${esc(p.id)}" style="align-items:center">${ava(p,"md")}<div class="card-body"><h3>${esc(p.pseudo)}${p.precision?` <small class="muted">(${esc(p.precision)})</small>`:""}${p.ownerUid?` <span class="pl-ok" title="Compte relié sur le site">✓</span>`:""}</h3><p class="meta">${h.length} saison${h.length>1?"s":""}${wins?`, ${wins} victoire${wins>1?"s":""}`:""}${aw?`, ${aw} award${aw>1?"s":""}`:""}</p></div></a>`;
+  const av=avatarOf(p);
+  const card=`<a class="ptile" href="#joueur-${esc(p.id)}"><span class="ptile-pic">${av?`<img src="${esc(imgSrc(av))}" alt="" loading="lazy" style="${p.avatar&&av===p.avatar?framing(p.avatarPos):""}">`:`<i>${esc(initials(p.pseudo))}</i>`}</span><b>${esc(p.pseudo)}${p.ownerUid?` <span class="pl-ok" title="Compte relié sur le site">✓</span>`:""}</b>${p.precision?`<small>${esc(p.precision)}</small>`:""}<small>${h.length} saison${h.length>1?"s":""}${wins?` · ${wins} victoire${wins>1?"s":""}`:""}${aw?` · ${aw} award${aw>1?"s":""}`:""}</small></a>`;
   const c=claimChip(p);return c?`<div class="pcard">${card}${c}</div>`:card;
 }
 function canClaim(){return !!S.me&&!myPlayer();}
@@ -693,7 +694,7 @@ function pageHome(){
   if(soon.length)h+=`<section class="block"><div class="block-head"><h2>Prochainement</h2><span class="count">${soon.length}</span></div>${calendarHtml(soon)}</section>`;
   const crowns=done.filter(s=>shownWinner(s)).slice(0,10);
   if(crowns.length)h+=`<section class="block"><div class="block-head"><h2>Derniers sacres</h2><span class="actions"><a class="btn sm ghost" href="#saisons">Toutes les saisons</a></span></div><ol class="wins">${crowns.map(winRow).join("")}</ol></section>`;
-  h+=`<section class="block"><div class="block-head"><h2>ORGs</h2><span class="count">${S.orgs.length}</span><span class="actions"><a class="btn sm ghost" href="#orgs">Toutes les ORGs</a></span></div><div class="og-grid">${[...S.orgs].sort(byOrgActivity).slice(0,8).map(orgPoster).join("")}</div></section>`;
+  h+=`<section class="block"><div class="block-head"><h2>ORGs</h2><span class="count">${S.orgs.length}</span><span class="actions"><a class="btn sm ghost" href="#orgs">Toutes les ORGs</a></span></div><div class="otiles">${[...S.orgs].sort(byOrgActivity).slice(0,12).map(orgTile).join("")}</div></section>`;
   setTimeout(paintOrgPosters,0);
   return h;
 }
@@ -817,10 +818,13 @@ function orgListHtml(){
         <div class="og-section-title"><h2 id="og-section-${g.key}">${g.title}</h2><p>${g.subtitle}</p></div>
         <span class="og-section-count">${g.items.length} ORG${g.items.length>1?"s":""}</span>
       </header>
-      <div class="og-grid">${g.items.map(x=>orgPoster(x.o)).join("")}</div>
+      <div class="otiles">${g.items.map(x=>orgTile(x.o)).join("")}</div>
     </section>`).join("")}
   </div>`;
 }
+function orgTile(o){const ss=seasonsOf(o.id);const last=orgActivity(o).season;
+  const st={en_cours:"Saison en cours",inscriptions:"Inscriptions ouvertes",annoncee:"Saison annoncée"};
+  return `<a class="otile" href="#org-${esc(o.id)}"><span class="otile-pic">${pic(orgLogoVal(o),o.tag||o.name,"logo")}</span><b>${esc(o.name)}</b><small>${last&&st[last.status]?`<span class="otile-st st-${esc(last.status)}">${st[last.status]}</span> · `:""}${ss.length} saison${ss.length>1?"s":""}${o.format==="speed"?" · Speed":""}</small></a>`;}
 function orgPoster(o){
   const ss=seasonsOf(o.id);const last=orgActivity(o).season;const lg=orgLogoVal(o);const u=imgSrc(lg);
   const fin=[...ss].reverse().find(s=>s.status==="terminee"&&shownWinner(s));const w=fin?winnerOf(fin):null;
@@ -843,7 +847,7 @@ function playerListHtml(){const st={};const g=id=>st[id]||(st[id]={n:0,w:0,a:0})
   let arr=[...S.players];if(S.plink==="linked")arr=arr.filter(p=>p.ownerUid);if(S.plink==="free")arr=arr.filter(p=>!p.ownerUid);
   arr.sort(k?(a,b)=>(g(b.id)[k]-g(a.id)[k])||(g(b.id).n-g(a.id).n)||nm(a,b):nm);
   const list=filtered(arr,S.q.joueurs,"pseudo");
-  const lim=S.plim||120;return `<p class="muted pl-count">${list.length} joueur${list.length>1?"s":""}</p>`+(list.length?`<div class="grid small">${list.slice(0,lim).map(playerCard).join("")}</div>${list.length>lim?`<p style="text-align:center;margin-top:16px"><button type="button" class="btn" data-pmore="1">Afficher plus (${list.length-lim} restants)</button></p>`:""}`:`<p class="muted">Aucun joueur ne correspond.</p>`);}
+  const lim=S.plim||120;return `<p class="muted pl-count">${list.length} joueur${list.length>1?"s":""}</p>`+(list.length?`<div class="ptiles">${list.slice(0,lim).map(playerCard).join("")}</div>${list.length>lim?`<p style="text-align:center;margin-top:16px"><button type="button" class="btn" data-pmore="1">Afficher plus (${list.length-lim} restants)</button></p>`:""}`:`<p class="muted">Aucun joueur ne correspond.</p>`);}
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-pmore]")){S.plim=(S.plim||120)+240;const l=document.getElementById("list");if(l)l.innerHTML=playerListHtml();}});
 function playerTools(){const seg=(key,opts)=>`<span class="seg pl-seg">${opts.map(([v,l])=>`<button type="button" data-${key}="${v}" aria-pressed="${S[key]===v}">${l}</button>`).join("")}</span>`;
   const linked=S.players.filter(p=>p.ownerUid).length;
@@ -2709,11 +2713,11 @@ function pageSocial(id){
         ${sent.length?`<p class="msg-lbl">Demandes envoyées</p>${sent.map(u=>userRow(u,`<button class="btn sm ghost" data-act="fr-remove" data-u="${esc(u)}">Annuler</button>`)).join("")}`:""}
       </details>
     </aside>
-    <section class="msg-main">${open?`<div class="msg-head"><a class="msg-back" href="#social" aria-label="Retour aux conversations">‹</a><span class="dc-at">@</span><div class="msg-head-n"><b>${esc(userName(open))}</b><small>${lp?`<a href="#joueur-${esc(lp.id)}">Voir la fiche joueur</a>`:esc((S.profiles[open]||{}).discord_name||"")}${st==="friends"?", ami":""}</small></div>
+    <section class="msg-main">${open?`<div class="msg-head"><a class="msg-back" href="#social" aria-label="Retour aux conversations">‹</a><div class="msg-head-n"><b>${esc(userName(open))}</b><small>${lp?`<a href="#joueur-${esc(lp.id)}">Voir la fiche joueur</a>`:esc((S.profiles[open]||{}).discord_name||"")}${st==="friends"?", ami":""}</small></div>
         <span class="actions">${st==="none"?`<button class="btn sm" data-act="fr-add" data-u="${esc(open)}">Ajouter en ami</button>`:st==="received"?`<button class="btn sm primary" data-act="fr-accept" data-u="${esc(open)}">Accepter en ami</button>`:""}<button class="btn sm ghost" data-act="${S.blocks.includes(open)?"unblock":"block"}" data-u="${esc(open)}">${S.blocks.includes(open)?"Débloquer":"Bloquer"}</button></span></div>
       <div id="thread" class="msg-thread"><p class="muted">Chargement…</p></div>
-      ${S.banned?`<p class="msg-banned">Ton compte est restreint : tu ne peux plus envoyer de messages privés.</p>`:`<form id="msgform" class="msg-form"><div class="dc-input"><textarea id="f-msg" rows="1" maxlength="2000" placeholder="Envoyer un message à @${esc(userName(open))}" aria-label="Message"></textarea><button class="dc-send" type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5 21 12 3 3.5l2.5 8.5L3 20.5Zm2.5-8.5H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button></div></form>`}`
-      :`<div class="msg-empty"><div class="msg-empty-i">${ico("mail",28)}</div><h2>Tes messages</h2><p class="muted">Choisis une conversation, ou cherche n'importe quel joueur à gauche pour lui écrire, même s'il n'est pas ton ami.</p></div>`}</section>
+      ${S.banned?`<p class="msg-banned">Ton compte est restreint : tu ne peux plus envoyer de messages privés.</p>`:`<form id="msgform" class="msg-form"><div class="dc-input"><textarea id="f-msg" rows="1" maxlength="2000" placeholder="Écrire à ${esc(userName(open))}" aria-label="Message"></textarea><button class="btn primary dc-send" type="submit">Envoyer</button></div></form>`}`
+      :`<div class="msg-empty"><p class="muted">Choisis une conversation à gauche, ou cherche un joueur pour lui écrire, même s'il n'est pas ton ami.</p></div>`}</section>
   </div>`;
 }
 function bindSocial(){
@@ -2741,7 +2745,7 @@ async function loadThread(uid){
   let lastDay="",lastS="",lastT=0;box.innerHTML=(data||[]).length?data.map(m=>{const d=new Date(m.created_at);const day=d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});const me=m.sender===S.me;
     const sep=day!==lastDay?`<div class="dc-day"><span>${day}</span></div>`:"";const head=sep||m.sender!==lastS||d-lastT>7*60000;lastDay=day;lastS=m.sender;lastT=d;
     const hh=d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});const lp=linkedPlayer(m.sender);
-    return sep+(head?`<div class="dc-msg head"><span class="dc-av">${userAva(m.sender,"sm-img")}</span><div class="dc-body"><p class="dc-meta">${lp?`<a class="dc-name${me?" me":""}" href="#joueur-${esc(lp.id)}">${esc(userName(m.sender))}</a>`:`<b class="dc-name${me?" me":""}">${esc(userName(m.sender))}</b>`}<time>${d.toDateString()===new Date().toDateString()?"Aujourd'hui à "+hh:d.toLocaleDateString("fr-FR")+" "+hh}</time></p><p class="dc-txt">${richText(m.body)}</p></div></div>`
+    return sep+(head?`<div class="dc-msg head"><div class="dc-body"><p class="dc-meta">${lp?`<a class="dc-name${me?" me":""}" href="#joueur-${esc(lp.id)}">${esc(userName(m.sender))}</a>`:`<b class="dc-name${me?" me":""}">${esc(userName(m.sender))}</b>`}<time>${d.toDateString()===new Date().toDateString()?"Aujourd'hui à "+hh:d.toLocaleDateString("fr-FR")+" "+hh}</time></p><p class="dc-txt">${richText(m.body)}</p></div></div>`
       :`<div class="dc-msg"><time class="dc-side">${hh}</time><div class="dc-body"><p class="dc-txt">${richText(m.body)}</p></div></div>`);}).join(""):`<div class="dc-start">${userAva(uid,"sm-img")}<h2>${esc(userName(uid))}</h2><p>C'est le début de ta conversation avec <b>${esc(userName(uid))}</b>.</p></div>`;
   box.scrollTop=box.scrollHeight;
   if((data||[]).some(m=>m.recipient===S.me&&!m.read_at)){

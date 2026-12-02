@@ -1486,3 +1486,76 @@ html[data-vt="back"]::view-transition-new(root){animation:vt-in-l .42s var(--eas
 .wins .win-w .avatar{width:26px!important;height:26px!important;border-radius:50%!important}
 .wins .win-d{color:var(--muted);font-size:.88rem;text-align:right}
 @media (max-width:640px){.wins li{grid-template-columns:1fr;gap:6px}.wins .win-d{text-align:left}}
+
+/* ===== Sans bulles (02/12/2026) : moins de cadres, images carrées, listes compactes ===== */
+/* Joueurs : photo carrée, nom dessous, sans cadre */
+.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:22px 16px}
+.ptile{display:flex;flex-direction:column;gap:3px;min-width:0;color:var(--ink);text-decoration:none}
+.ptile-pic{display:block;aspect-ratio:1;border-radius:4px;overflow:hidden;background:var(--surface-2);margin-bottom:6px}
+.ptile-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.ptile-pic i{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-style:normal;font-weight:700;font-size:1.6rem;color:var(--muted)}
+.ptile b{font-weight:650;font-size:.95rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptile small{color:var(--muted);font-size:.8rem;line-height:1.3}
+.ptile:hover .ptile-pic{outline:2px solid var(--t1);outline-offset:2px}
+.ptile .pl-ok{font-size:.75rem}
+.pcard{display:flex;flex-direction:column;gap:6px}.pcard>.ptile{flex:1}
+/* ORGs : logo carré entier, nom dessous, sans cadre */
+.otiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:20px 14px}
+.otile{display:flex;flex-direction:column;gap:3px;min-width:0;color:var(--ink);text-decoration:none}
+.otile-pic{display:block;aspect-ratio:1;border-radius:4px;overflow:hidden;background:var(--surface);margin-bottom:6px}
+.otile-pic .logo{width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;font-size:1.4rem}
+.otile b{font-weight:650;font-size:.9rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.otile small{color:var(--muted);font-size:.78rem;line-height:1.3}
+.otile .st-en_cours{color:var(--live)}.otile .st-inscriptions{color:var(--ok)}
+.otile:hover .otile-pic{outline:2px solid var(--t1);outline-offset:2px}
+/* Catégories de la page ORGs : plus de grands cadres */
+.og-section{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0 0 30px!important;border-radius:0!important}
+.og-section::before,.og-section::after{display:none!important}
+.og-section-head{padding:0 0 8px!important;margin:0 0 14px!important;border-bottom:1px solid var(--line)!important;display:flex;align-items:baseline;gap:12px}
+.og-section-title h2{font-size:1.15rem!important;margin:0!important}
+.og-section-title p{margin:0!important;font-size:.85rem;color:var(--muted)}
+.og-section-count{background:none!important;border:0!important;padding:0!important;color:var(--muted)!important;margin-left:auto}
+/* Messages : une messagerie à nous, pas une copie de Discord */
+.msg-app{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;gap:0}
+.msg-side{background:none!important;border:0!important;border-right:1px solid var(--line)!important;border-radius:0!important;padding-right:16px}
+.msg-main{background:none!important;border:0!important;border-radius:0!important;padding-left:24px}
+.msg-side .cv{border-radius:0!important;border-bottom:1px solid var(--line-soft);padding:10px 4px!important;background:none!important}
+.msg-side .cv.on{box-shadow:inset 3px 0 0 var(--t1)}
+.msg-side .cv .sm-img,.msg-side .cv img{border-radius:4px!important}
+.msg-search input{border-radius:4px!important}
+.msg-empty{display:block!important;text-align:left!important;padding:24px 0!important}
+.msg-head{background:none!important;border-bottom:1px solid var(--line)!important;padding:0 0 12px!important}
+.msg-thread{background:none!important;padding:8px 0!important}
+.dc-msg{display:block!important;padding:2px 0!important;background:none!important}
+.dc-msg.head{margin-top:14px}
+.dc-msg .dc-side{display:none!important}
+.dc-meta{display:flex;gap:10px;align-items:baseline;margin:0 0 2px!important}
+.dc-meta time{color:var(--muted);font-size:.78rem}
+.dc-name{font-weight:700;color:var(--ink)!important}.dc-name.me{color:var(--t1)!important}
+.dc-txt{margin:0!important;line-height:1.5}
+.dc-day{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.8rem;margin:18px 0 4px}
+.dc-day::before,.dc-day::after{display:none!important}
+.dc-day span{background:none!important;padding:0!important}
+.dc-start{text-align:left!important;padding:12px 0!important}.dc-start img,.dc-start .sm-img{display:none!important}
+.msg-form{background:none!important;border-top:1px solid var(--line);padding:12px 0 0!important}
+.dc-input{display:flex!important;gap:10px;align-items:flex-end;background:none!important;border:0!important;padding:0!important}
+.dc-input textarea{flex:1;background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:4px!important;padding:10px 12px!important}
+.dc-send{width:auto!important;height:auto!important;border-radius:4px!important}
+/* Profil : moins de cadres */
+.ph-av{border-radius:6px!important}
+.pin-row{gap:10px!important}
+.ph .pin-card{background:none!important;border:0!important;border-left:3px solid var(--t1)!important;border-radius:0!important;padding:4px 0 4px 12px!important;box-shadow:none!important;min-height:0!important}
+.ph .pin-card .pin-tag{position:static!important;background:none!important;color:var(--muted)!important;padding:0!important;font-size:.75rem;order:9}
+.ph .pin-card .pin-logo{width:40px!important;height:40px!important;border-radius:4px!important;box-shadow:none!important}
+.ph .pin-card b{font-family:var(--font-body)!important;font-size:1rem!important}
+.ph-orgs{gap:6px 16px!important}
+.ph-orgs a{background:none!important;border:0!important;padding:2px 0!important;border-radius:0!important}
+.ph-orgs a .pp-hl{border-radius:4px!important}
+.pstat-b .pstats,.pstats{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important}
+.pstat-b{border-top:1px solid var(--line);padding-top:12px!important}
+.pstat-b .sb{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:6px 0!important}
+.pstat-b .sb-c+.sb-c::before{display:none!important}
+.pstat-b .sb-c{align-items:flex-start!important;text-align:left!important}
+.ph-av{border:0!important;box-shadow:none!important}
+.ph:not(.has-bn) .ph-bn{height:56px!important;background:none!important}
+.ph:not(.has-bn) .ph-row{margin-top:0!important}
