@@ -34,7 +34,7 @@ function readFile(f) {
 
 // Sortie publique : samedi 21 novembre 2026 à 14 h (heure de Paris).
 const LAUNCH = Date.parse("2026-11-21T14:00:00+01:00");
-// ── Interrupteur de maintenance ── true = TCG fermé aux joueurs (le propriétaire et les admins gardent un bouton d'accès).
+// ── Interrupteur de maintenance ── true = TCG fermé aux joueurs, sauf si un admin l'ouvre depuis le jeu (le propriétaire et les admins gardent un bouton d'accès).
 const CLOSED = true;
 const CLOSED_MSG = ["Bonjour, et merci pour l’intérêt porté au jeu !", "L’engouement était beaucoup plus grand que ce que nous avions imaginé et, de ce fait, pour éviter tout problème, nous avons pris la décision de fermer le TCG, peut-être définitivement, peut-être pas.", "Le problème étant qu’à l’origine, cela partait d’une blague et, avec tout ça, des personnes ne souhaitant pas que leur image soit utilisée comme ça ont montré leur mécontentement, et les critiques sont parfaitement justifiées. Nous allons réfléchir à des mesures afin de pouvoir arranger tout le monde. Mais n’oubliez pas que le premier objectif d’ORG Central est de rassembler une communauté de passionnés dans un même endroit et en aucun cas de diviser.", "Nous nous excusons personnellement pour tout ça, c’était maladroit, nous assumons nos responsabilités."];
 const loader = (now) => `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,7 +59,10 @@ const loader = (now) => `<!DOCTYPE html><html lang="fr"><head><meta charset="utf
     // Avant la sortie, le propriétaire et les admins voient le décompte comme tout le monde ; un bouton leur ouvre le jeu (mémorisé pour l'onglet).
     let adm=false;try{adm=sessionStorage.getItem("tcg-admin")==="1";}catch(e){}
     window.TCG_STAFF=staff;window.TCG_MODE=live?(s?"full":"login"):(staff&&adm?"full":"preview");
-    if(${CLOSED}&&!(staff&&adm)){ // maintenance : on n'ouvre pas le jeu
+    // Nouveau jeu (v2) : ouvert aux joueurs seulement quand un admin l'a ouvert (tcg2_config.open, réglable dans le jeu).
+    let open2=false;try{const r=await within(sb.from("tcg2_config").select("open").eq("id",1).maybeSingle(),4000,{});open2=!!(r&&r.data&&r.data.open);}catch(e){}
+    window.TCG_OPEN=open2;
+    if((${CLOSED}&&!open2)&&!(staff&&adm)){ // fermé : on n'ouvre pas le jeu
       document.title="TCG fermé · ORG-Central";
       m.style.maxWidth="640px";m.style.textAlign="left";m.innerHTML='<b style="display:block;text-align:center;font-size:1.5rem;margin-bottom:14px">Le TCG est fermé</b>'+${JSON.stringify(CLOSED_MSG.map(t=>"<p style=\"opacity:.88;margin:0 0 12px\">"+t.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</p>").join(""))}+'<p style="text-align:center;margin-top:22px"><a href="/">Retour au site</a></p>'+(staff?'<br><br><button id="adm" style="font:inherit;padding:10px 18px;border-radius:999px;border:1px solid #EC6A3D;background:none;color:#EC6A3D;cursor:pointer">Accéder au TCG (admin)</button>':'');
       const b=document.getElementById("adm");if(b)b.onclick=()=>{try{sessionStorage.setItem("tcg-admin","1");}catch(e){}location.reload();};
@@ -109,8 +112,35 @@ const loader = (now) => `<!DOCTYPE html><html lang="fr"><head><meta charset="utf
 </script></body></html>`;
 
 
+// Catalogue du nouveau jeu (table tcg2_cards), mis en cache par Vercel. ?v= change à chaque mise à jour du catalogue.
+async function catalogue() {
+  const H = { apikey: KEY, Authorization: "Bearer " + KEY };
+  const q = "tcg2_cards?select=k,r,t,player_id,org_id,season_id,no,d&active=eq.true&order=k";
+  const first = await fetch(SB + "/rest/v1/" + q + "&offset=0&limit=1000", { headers: { ...H, Prefer: "count=exact" } });
+  if (!first.ok) throw new Error("supabase " + first.status);
+  const total = parseInt(String(first.headers.get("content-range") || "").split("/")[1], 10) || 0;
+  const pages = [await first.json()];
+  const offs = []; for (let o = 1000; o < total; o += 1000) offs.push(o);
+  const rest = await Promise.all(offs.map(o => fetch(SB + "/rest/v1/" + q + "&offset=" + o + "&limit=1000", { headers: H }).then(r => { if (!r.ok) throw new Error("supabase " + r.status); return r.json(); })));
+  pages.push(...rest);
+  const cards = [];
+  pages.forEach(p => p.forEach(c => cards.push([c.k, c.r, c.t, c.player_id, c.org_id, c.season_id, c.no, c.d])));
+  return { n: cards.length, cards };
+}
+
 module.exports = async (req, res) => {
   const f = String((req.query && req.query.f) || "");
+  if (f === "cat") {
+    try {
+      const body = JSON.stringify(await catalogue());
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=60, s-maxage=86400, stale-while-revalidate=86400");
+      return res.status(200).send(body);
+    } catch (e) {
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(502).json({ error: String(e && e.message || e) });
+    }
+  }
   if (!f) {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
