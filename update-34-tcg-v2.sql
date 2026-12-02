@@ -756,14 +756,25 @@ end $$;
 
 -- ───────────────────────── Tchat ─────────────────────────
 
-create or replace function public.tcg2_chat_send(body text) returns void language plpgsql security definer set search_path = public as $$
-declare p tcg2_players; b text := trim(body);
+-- Un message peut contenir une carte : « offer » (je la propose, il faut l'avoir) ou « want » (je la cherche).
+alter table public.tcg2_chat add column if not exists card text;
+alter table public.tcg2_chat add column if not exists kind text;
+drop function if exists public.tcg2_chat_send(text);
+create or replace function public.tcg2_chat_send(body text, card text default null, kind text default null) returns void language plpgsql security definer set search_path = public as $$
+declare p tcg2_players; b text := coalesce(trim(body), '');
 begin
   p := tcg2x.me();
-  if b is null or b = '' then raise exception 'Message vide.'; end if;
+  if card is not null then
+    if kind not in ('offer','want') then raise exception 'Type de carte inconnu.'; end if;
+    if not exists (select 1 from tcg2_cards c where c.k = card and c.active) then raise exception 'Carte inconnue.'; end if;
+    if kind = 'offer' and not exists (select 1 from tcg2_owned o where o.user_id = p.user_id and o.k = card) then raise exception 'Tu n''as pas cette carte.'; end if;
+    if b = '' then b := case kind when 'offer' then 'Je propose cette carte.' else 'Je cherche cette carte.' end; end if;
+  else kind := null;
+  end if;
+  if b = '' then raise exception 'Message vide.'; end if;
   if exists (select 1 from tcg2_chat where user_id = p.user_id and created_at > now() - interval '3 seconds') then
     raise exception 'Doucement : un message toutes les 3 secondes.'; end if;
-  insert into tcg2_chat (user_id, name, body) values (p.user_id, p.name, left(b, 300));
+  insert into tcg2_chat (user_id, name, body, card, kind) values (p.user_id, p.name, left(b, 300), card, kind);
   delete from tcg2_chat where created_at < now() - interval '14 days';
 end $$;
 

@@ -738,7 +738,7 @@ async function renderTrades() {
   $$("[data-no]").forEach(b => b.onclick = go("tcg2_trade_answer", { trade_id: +b.dataset.no, accept: false }, "Échange refusé."));
   $$("[data-cancel]").forEach(b => b.onclick = go("tcg2_trade_cancel", { trade_id: +b.dataset.cancel }, "Échange annulé : tout t'est rendu."));
 }
-async function tradeForm(to) {
+async function tradeForm(to, pre) {
   if (!to) {
     const box = modal(`<h2>Avec qui ?</h2><input class="in" id="tw-q" placeholder="Pseudo du joueur" autocomplete="off"><div class="sp"></div><div class="who-pick" id="tw-l"><p class="muted">Tape au moins 2 lettres.</p></div>`, true);
     let t; $("#tw-q").focus(); $("#tw-q").oninput = e => { clearTimeout(t); t = setTimeout(async () => { const q = e.target.value.trim(); if (q.length < 2) return;
@@ -749,8 +749,10 @@ async function tradeForm(to) {
   }
   const theirs = await rpc("tcg2_owned_of", { uid: to.user_id }).catch(() => ({})) || {};
   const pick = { give: {}, want: {} }; let side = "give", q = "";
+  if (pre && pre.give && OWN[pre.give]) pick.give[pre.give] = 1;
+  if (pre && pre.want && theirs[pre.want]) { pick.want[pre.want] = 1; side = "want"; }
   const box = modal(`<h2>Échange avec ${esc(to.name)}</h2>
-    <div class="seg" id="tf-side"><button data-s="give" class="on">Je donne <span class="n" id="tf-ng"></span></button><button data-s="want">Je demande <span class="n" id="tf-nw"></span></button></div>
+    <div class="seg" id="tf-side"><button data-s="give" class="${side === "give" ? "on" : ""}">Je donne <span class="n" id="tf-ng"></span></button><button data-s="want" class="${side === "want" ? "on" : ""}">Je demande <span class="n" id="tf-nw"></span></button></div>
     <input class="in" id="tf-q" placeholder="Chercher une carte" autocomplete="off" style="margin-bottom:10px"><div class="picker"><div class="grid" id="tf-grid"></div></div>
     <div class="sp"></div><div class="row"><label class="field grow" style="margin:0"><span>Coquillages que je donne</span><input class="in" type="number" min="0" id="tf-gc" value="0"></label>
       <label class="field grow" style="margin:0"><span>Coquillages que je demande</span><input class="in" type="number" min="0" id="tf-wc" value="0"></label></div>
@@ -860,22 +862,70 @@ async function renderShop() {
 }
 
 /* ---------- Tchat ---------- */
-let CH = [], CH_T = null, CH_SEEN = 0;
+// Photo et nom cliquables, messages regroupés, séparateurs de jour, mentions, et cartes jointes (« je propose » / « je cherche »).
+let CH = [], CH_T = null, CH_SEEN = 0, CH_ATT = null, CH_LAST = "";
 try { CH_SEEN = +localStorage.getItem("oc-tcg2-chat") || 0; } catch (e) {}
-function toggleChat(on) { $("#chat").hidden = !on; if (on) { loadChat(); clearInterval(CH_T); CH_T = setInterval(loadChat, 4000); setTimeout(() => $("#chat-in").focus(), 50); } else { clearInterval(CH_T); CH_T = setInterval(peekChat, 45000); } }
-async function loadChat() {
-  const r = await SB.from("tcg2_chat").select("id,user_id,name,body,created_at").order("id", { ascending: false }).limit(80); if (r.error) return;
-  CH = (r.data || []).reverse(); const l = $("#chat-list"), atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 60;
-  l.innerHTML = CH.map(m => `<div class="msg"><b>${esc(m.name)}</b>${esc(m.body)}<time>${new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>${m.user_id === UID || ST.admin ? `<button class="del" data-del="${m.id}" title="Supprimer">supprimer</button>` : ""}</div>`).join("") || `<p class="muted">Personne n'a encore écrit. Lance la discussion !</p>`;
+function toggleChat(on) { $("#chat").hidden = !on; if (on) { loadChat(true); clearInterval(CH_T); CH_T = setInterval(loadChat, 4000); setTimeout(() => $("#chat-in").focus(), 50); } else { clearInterval(CH_T); CH_T = setInterval(peekChat, 30000); } }
+const dayLabel = t => { const d = new Date(t), now = new Date(Date.now() + OFF), k = x => x.toDateString(); if (k(d) === k(now)) return "Aujourd'hui"; const y = new Date(now); y.setDate(y.getDate() - 1); if (k(d) === k(y)) return "Hier"; return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
+function msgBody(t) {
+  let h = esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener nofollow">$1</a>');
+  if (ST && ST.name) { const me = esc(ST.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); h = h.replace(new RegExp("@" + me + "\\b", "gi"), m => `<mark>${m}</mark>`); }
+  return h;
+}
+async function loadChat(force) {
+  const r = await SB.from("tcg2_chat").select("*").order("id", { ascending: false }).limit(100); if (r.error) return;
+  const rows = (r.data || []).reverse(), sig = rows.map(m => m.id).join(",");
+  if (!force && sig === CH_LAST) return; CH_LAST = sig; CH = rows;
+  await names(CH.map(m => m.user_id));
+  const l = $("#chat-list"), atEnd = force || l.scrollHeight - l.scrollTop - l.clientHeight < 80;
+  let html = "", prev = null, day = "";
+  CH.forEach(m => {
+    const dl = dayLabel(m.created_at); if (dl !== day) { day = dl; html += `<div class="ch-day"><span>${esc(dl)}</span></div>`; prev = null; }
+    const grouped = prev && prev.user_id === m.user_id && Date.parse(m.created_at) - Date.parse(prev.created_at) < 5 * 60000 && !m.card && !prev.card;
+    const who = NAMES[m.user_id] || { name: m.name }, mine = m.user_id === UID, c = m.card && BY[m.card];
+    const mention = ST && ST.name && new RegExp("@" + ST.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(m.body);
+    html += `<div class="msg${grouped ? " grp" : ""}${mine ? " mine" : ""}${mention && !mine ? " ment" : ""}">
+      ${grouped ? `<span class="m-av"></span>` : `<a class="m-av" href="#joueur/${esc(m.user_id)}" data-go>${who.avatar ? `<img src="${esc(src(who.avatar))}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span>${esc(ini(who.name || m.name))}</span></a>`}
+      <div class="m-b">${grouped ? "" : `<div class="m-h"><a href="#joueur/${esc(m.user_id)}" data-go>${esc(who.name || m.name)}</a><time>${new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>${mine || (ST && ST.admin) ? `<button class="del" data-del="${m.id}" title="Supprimer">×</button>` : ""}</div>`}
+        <div class="m-t">${msgBody(m.body)}${grouped && (mine || (ST && ST.admin)) ? `<button class="del" data-del="${m.id}" title="Supprimer">×</button>` : ""}</div>
+        ${c ? `<div class="m-card ${m.kind}"><span class="m-k">${m.kind === "offer" ? "Propose" : "Recherche"}</span><div class="m-c" data-k="${esc(c.k)}">${cardHTML(c)}</div>
+          <div class="m-ca"><b>${esc(c.d.n)}</b><small>${gem(c.r)} ${RAR[c.r]}${OWN[c.k] ? ` · tu l'as ×${OWN[c.k]}` : " · tu ne l'as pas"}</small>
+          ${mine ? "" : m.kind === "offer" ? `<button class="btn xs" data-trade="${esc(m.user_id)}" data-want="${esc(c.k)}">Proposer un échange</button>` : OWN[c.k] ? `<button class="btn green xs" data-trade="${esc(m.user_id)}" data-give="${esc(c.k)}">Je l'ai ! Proposer</button>` : ""}</div></div>` : ""}
+      </div></div>`;
+    prev = m;
+  });
+  l.innerHTML = html || `<p class="muted" style="padding:14px">Personne n'a encore écrit. Lance la discussion !</p>`;
   if (atEnd) l.scrollTop = l.scrollHeight;
   const last = CH.length ? CH[CH.length - 1].id : 0; if (last > CH_SEEN) { CH_SEEN = last; try { localStorage.setItem("oc-tcg2-chat", last); } catch (e) {} } $("#chat-dot").hidden = true;
-  $$("[data-del]", l).forEach(b => b.onclick = async () => { try { await rpc("tcg2_chat_delete", { msg: +b.dataset.del }); loadChat(); } catch (e) { toast(e.message, "err"); } });
+  $$("[data-del]", l).forEach(b => b.onclick = async () => { try { await rpc("tcg2_chat_delete", { msg: +b.dataset.del }); loadChat(true); } catch (e) { toast(e.message, "err"); } });
+  $$(".m-c", l).forEach(x => x.onclick = () => openCard(x.dataset.k, { other: true }));
+  $$("[data-go]", l).forEach(a => a.onclick = () => { if (innerWidth < 700) toggleChat(false); });
+  $$("[data-trade]", l).forEach(b => b.onclick = () => { const p = NAMES[b.dataset.trade] || {}; if (innerWidth < 700) toggleChat(false);
+    tradeForm({ user_id: b.dataset.trade, name: p.name || "ce joueur", avatar: p.avatar }, { want: b.dataset.want, give: b.dataset.give }); });
+  $$(".m-h a, .m-av", l).forEach(a => a.addEventListener("contextmenu", e => { e.preventDefault(); const i = $("#chat-in"); i.value = (i.value ? i.value + " " : "") + "@" + ((NAMES[a.getAttribute("href").split("/")[1]] || {}).name || "") + " "; i.focus(); }));
 }
-async function peekChat() { try { const r = await SB.from("tcg2_chat").select("id").order("id", { ascending: false }).limit(1); const id = r.data && r.data[0] && r.data[0].id; $("#chat-dot").hidden = !(id > CH_SEEN); } catch (e) {} }
+async function peekChat() { try { const r = await SB.from("tcg2_chat").select("id").gt("id", CH_SEEN).limit(99); const n = (r.data || []).length; const d = $("#chat-dot"); d.hidden = !n; d.textContent = n > 9 ? "9+" : n || ""; } catch (e) {} }
+function drawAtt() { const box = $("#chat-att"); const c = CH_ATT && BY[CH_ATT.k];
+  box.hidden = !c; if (!c) { box.innerHTML = ""; return; }
+  box.innerHTML = `<span class="m-k ${CH_ATT.kind}">${CH_ATT.kind === "offer" ? "Je propose" : "Je cherche"}</span>${gem(c.r)}<b>${esc(c.d.n)}</b><button type="button" class="del" id="att-x" title="Retirer">×</button>`;
+  $("#att-x").onclick = () => { CH_ATT = null; drawAtt(); }; }
+function pickForChat(kind) {
+  const pool = kind === "offer" ? Object.keys(OWN).filter(k => BY[k]).map(k => BY[k]) : CARDS.filter(c => !OWN[c.k]);
+  const box = modal(`<h2>${kind === "offer" ? "Quelle carte proposes-tu ?" : "Quelle carte cherches-tu ?"}</h2>
+    <p class="muted">${kind === "offer" ? "Parmi tes cartes (doublons en premier)." : "Parmi les cartes qui te manquent."}</p>
+    <input class="in" id="pk-q" placeholder="Chercher une carte" autocomplete="off" style="margin-bottom:10px"><div class="picker"><div class="grid" id="pk-g"></div></div>`);
+  const draw = q => { const nq = norm(q).trim();
+    const l = pool.filter(c => !nq || c.s.includes(nq)).sort((a, b) => kind === "offer" ? (OWN[b.k] > 1) - (OWN[a.k] > 1) || RI(b.r) - RI(a.r) : (ST.wish.includes(b.k)) - (ST.wish.includes(a.k)) || RI(b.r) - RI(a.r)).slice(0, 90);
+    $("#pk-g").innerHTML = l.map(c => `<div class="cell" data-k="${esc(c.k)}">${cardHTML(c)}${OWN[c.k] > 1 ? `<span class="cnt">×${OWN[c.k]}</span>` : ""}</div>`).join("") || `<div class="empty" style="grid-column:1/-1">Aucune carte.</div>`; };
+  draw(""); let t; $("#pk-q").oninput = e => { clearTimeout(t); t = setTimeout(() => draw(e.target.value), 150); }; $("#pk-q").focus();
+  $("#pk-g").onclick = e => { const c = e.target.closest(".cell"); if (!c) return; CH_ATT = { k: c.dataset.k, kind }; closeModal(); drawAtt(); $("#chat-in").focus(); };
+}
+$$("[data-attach]").forEach(b => b.onclick = () => pickForChat(b.dataset.attach));
 $("#chat-btn").onclick = () => toggleChat($("#chat").hidden);
 $("#chat-x").onclick = () => toggleChat(false);
-$("#chat-form").onsubmit = async e => { e.preventDefault(); const i = $("#chat-in"), v = i.value.trim(); if (!v) return; i.disabled = true;
-  try { await rpc("tcg2_chat_send", { body: v }); i.value = ""; await loadChat(); const l = $("#chat-list"); l.scrollTop = l.scrollHeight; } catch (err) { toast(err.message, "err"); } i.disabled = false; i.focus(); };
+$("#chat-form").onsubmit = async e => { e.preventDefault(); const i = $("#chat-in"), v = i.value.trim(); if (!v && !CH_ATT) return; i.disabled = true;
+  try { await rpc("tcg2_chat_send", { body: v, card: CH_ATT ? CH_ATT.k : null, kind: CH_ATT ? CH_ATT.kind : null }); i.value = ""; CH_ATT = null; drawAtt(); await loadChat(true); }
+  catch (err) { toast(err.message, "err"); } i.disabled = false; i.focus(); };
 
 /* ---------- Admin ---------- */
 async function renderAdmin() {
@@ -968,7 +1018,7 @@ async function start() {
   $("#hud").hidden = false; $("#tabs").hidden = false; $("#chat-btn").hidden = false;
   if (!location.hash) location.hash = "camp";
   await route(); events(h.events);
-  pollTrades(); setInterval(pollTrades, 60000); peekChat(); CH_T = setInterval(peekChat, 45000);
+  pollTrades(); setInterval(pollTrades, 60000); peekChat(); CH_T = setInterval(peekChat, 30000);
   // Si une autre fenêtre a joué entre-temps, on se remet à jour en revenant sur l'onglet.
   document.addEventListener("visibilitychange", async () => { if (document.hidden || BUSY) return; try { apply(await rpc("tcg2_hello"), true); await loadOwned(); if (["camp", "collection"].includes(page())) route(); } catch (e) {} });
 }

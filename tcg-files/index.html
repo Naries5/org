@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gluten:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
-<link rel="stylesheet" href="/tcg-files/jeu.css?v=10">
+<link rel="stylesheet" href="/tcg-files/jeu.css?v=11">
 </head>
 <body>
 <div class="sky" aria-hidden="true">
@@ -62,10 +62,12 @@
 
 <main id="view" class="view"><div class="boot"><div class="boot-pack"></div><p>Chargement…</p></div></main>
 
-<button class="chat-btn" id="chat-btn" type="button" hidden aria-label="Ouvrir le tchat"><i class="ic ic-chat"></i><em class="dot" id="chat-dot" hidden></em></button>
+<button class="chat-btn" id="chat-btn" type="button" hidden aria-label="Ouvrir le tchat"><i class="ic ic-chat"></i><em class="dot cnum" id="chat-dot" hidden></em></button>
 <aside class="chat" id="chat" hidden aria-label="Tchat">
   <header><b>Tchat du jardin</b><button type="button" class="x" id="chat-x" aria-label="Fermer">×</button></header>
   <div class="chat-list" id="chat-list"></div>
+  <div class="chat-att" id="chat-att" hidden></div>
+  <div class="chat-tools"><button type="button" class="ct-b" data-attach="offer"><i class="ic ic-swap"></i>Je propose une carte</button><button type="button" class="ct-b" data-attach="want"><i class="ic ic-star"></i>Je cherche une carte</button></div>
   <form class="chat-form" id="chat-form"><input id="chat-in" maxlength="300" autocomplete="off" placeholder="Écrire un message"><button class="btn sm" type="submit">Envoyer</button></form>
 </aside>
 
@@ -74,6 +76,6 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="/tcg-files/speciales.js?v=2" charset="utf-8"></script>
-<script src="/tcg-files/jeu.js?v=11" charset="utf-8"></script>
+<script src="/tcg-files/jeu.js?v=12" charset="utf-8"></script>
 </body>
 </html>
