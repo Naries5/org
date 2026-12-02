@@ -114,6 +114,8 @@ async function loadCatalogue() {
   const ord = { S: 0, M: 1, L: 2, E: 3, R: 4, PC: 5, C: 6 };
   CARDS.sort((a, b) => (a.r === "S") - (b.r === "S") || String(a.no).localeCompare(String(b.no)) || ord[a.r] - ord[b.r]);
   BY = {}; CARDS.forEach((c, i) => { c.i = i; c.s = norm([c.d.n, c.d.s, c.d.o, c.d.st, c.d.ty].filter(Boolean).join(" ")); BY[c.k] = c; });
+  // Images choisies dans l'ancien jeu (table tcg_art) : utilisées tant que la carte n'a pas d'image choisie dans le nouveau jeu.
+  try { const a = await SB.from("tcg_art").select("card,url"); (a.data || []).forEach(x => { const c = BY[x.card]; if (c && !c.art && /^https:\/\//.test(x.url)) c.art = x.url; }); } catch (e) {}
   GROUPS = null;
 }
 function groups() {
@@ -153,7 +155,7 @@ function cardHTML(c, o = {}) {
   else if (c.t === "R") { art = pic(A, d.o || d.n); logo = !c.art; ty = d.n !== d.s ? "Saison · " + d.s : "Saison · " + (d.o || ""); st = d.w && d.w.length ? "Gagnant : " + d.w.join(", ") : d.c ? plural(d.c, "joueur") : ""; }
   else if (c.t === "P") { art = pic(A, d.n); ty = d.s || "Parcours"; st = d.dq ? "Disqualifié" : d.pl ? `${placeTxt(d.pl)} sur ${d.c}` : "Participation";
     if (d.pl && !d.dq) extra = `<span class="place${d.pl <= 3 ? " p" + d.pl : ""}">${d.pl}</span>`; }
-  else if (c.t === "X") { const x = SPX[c.k.slice(2)]; art = c.art ? pic(c.art, d.n) : x ? specialSvg(x) : ""; ty = d.ty || "Spéciale"; if (x) bg = ` style="background:radial-gradient(80% 70% at 50% 40%,${x.c[0]},${x.c[1]})"`; extra = o.big ? `<div class="xtxt">${esc(d.txt)}</div>` : ""; st = "Carte spéciale"; }
+  else if (c.t === "X") { const x = SPX[c.k.slice(2)]; art = (x ? specialSvg(x) : "") + (c.art ? `<img src="${esc(src(c.art))}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""); ty = d.ty || "Spéciale"; if (x) bg = ` style="background:radial-gradient(80% 70% at 50% 40%,${x.c[0]},${x.c[1]})"`; extra = o.big ? `<div class="xtxt">${esc(d.txt)}</div>` : ""; st = "Carte spéciale"; }
   const miss = o.miss ? " miss" : "";
   return `<div class="card r-${c.r}${miss}${o.tilt ? " tiltable" : ""}" data-k="${esc(c.k)}"><div class="cin">
     <div class="nm"><b class="${nameCls(d.n || "")}">${esc(d.n || "?")}</b>${gem(c.r)}</div>
