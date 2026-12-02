@@ -211,7 +211,8 @@ async function renderCamp(soft) {
       <div class="packs">${packHTML("free", { cls: "main", dis: s.n < 1 })}${extra}</div>
       ${d.force_r ? `<p class="small"><span class="tag">Test admin : prochain booster avec une carte ${RAR[d.force_r].toLowerCase()}</span></p>` : ""}
       ${CARDS.length ? "" : `<p class="small">Le catalogue est vide.${d.admin ? ` Va dans <a href="#admin">Admin</a> pour le générer depuis le wiki.` : ""}</p>`}
-      <div class="go">${s.n > 0 ? `<button class="btn" data-pack="free">Ouvrir un booster</button>` : `<button class="btn wood" disabled>Reviens dans ${mmss(s.next)}</button>`}</div>
+      <div class="go row" style="justify-content:center">${s.n > 0 ? `<button class="btn" data-pack="free">Ouvrir un booster</button>${s.n > 1 ? `<button class="btn green" data-many="free">Tout ouvrir (${s.n})</button>` : ""}` : `<button class="btn wood" disabled>Reviens dans ${mmss(s.next)}</button>`}</div>
+      ${d.gold > 1 || d.sceau > 1 ? `<div class="row small" style="justify-content:center;margin-top:10px">${d.gold > 1 ? `<button class="btn wood xs" data-many="gold">Ouvrir les ${d.gold} dorés</button>` : ""}${d.sceau > 1 ? `<button class="btn wood xs" data-many="sceau">Ouvrir les ${d.sceau} Sceaux</button>` : ""}</div>` : ""}
     </section>
     <div class="side">
       <section class="panel daily${claimed ? "" : " ready"}">
@@ -236,6 +237,7 @@ async function renderCamp(soft) {
 }
 function bindCamp() {
   $$("[data-pack]", V()).forEach(b => b.onclick = () => openPack(b.dataset.pack));
+  $$("[data-many]", V()).forEach(b => b.onclick = () => { const k = b.dataset.many; openPack(k, k === "free" ? stock().n : k === "gold" ? ST.gold : ST.sceau); });
   $$("[data-buy]", V()).forEach(b => b.onclick = () => openPack(b.dataset.buy));
   const dl = $("#daily"); if (dl) dl.onclick = async () => { dl.disabled = true; if (await act("tcg2_daily")) renderCamp(true); else dl.disabled = false; };
 }
@@ -249,11 +251,18 @@ async function loadDrops() {
 }
 
 /* ---------- Ouverture d'un booster ---------- */
-async function openPack(kind) {
+async function openPack(kind, count) {
   if (BUSY) return; BUSY = true; HOLD = true;
+  const n = Math.max(1, Math.min(20, count || 1));
   const ov = $("#open"); ov.hidden = false; ov.className = "open"; document.body.style.overflow = "hidden";
-  const call = rpc("tcg2_open", { kind }).then(r => ({ r }), e => ({ e }));
-  ov.innerHTML = `<i class="aura"></i><i class="glow"></i><i class="flash"></i><div class="vine-drop"></div>${packHTML(kind, { cls: "hang" })}<p class="hint">Touche le booster pour le cueillir</p>`;
+  // Plusieurs boosters : ouverts l'un après l'autre par le serveur (chacun vérifié), puis révélés ensemble.
+  const call = (async () => { const all = { cards: [], events: [] }; let last = null;
+    for (let i = 0; i < n; i++) {
+      try { last = await rpc("tcg2_open", { kind }); all.cards.push(...last.cards); all.events.push(...(last.events || [])); all.state = last.state; }
+      catch (e) { if (!i) return { e }; break; }
+    }
+    all.n = all.cards.length ? Math.max(1, Math.round(all.cards.length / (last.cards.length || 1))) : 0; return { r: all }; })();
+  ov.innerHTML = `<i class="aura"></i><i class="glow"></i><i class="flash"></i><div class="vine-drop"></div>${packHTML(kind, { cls: "hang", badge: n > 1 ? "×" + n : "" })}<p class="hint">Touche ${n > 1 ? `les ${n} boosters` : "le booster"} pour ${n > 1 ? "les" : "le"} cueillir</p>`;
   SFX.rumble();
   await new Promise(res => { ov.querySelector(".pack").onclick = res; setTimeout(res, reduced() ? 0 : 8000); });
   const pk = ov.querySelector(".pack"); pk.onclick = null; pk.classList.remove("hang"); pk.classList.add("held");
@@ -299,8 +308,8 @@ async function reveal(ov, cards, kind) {
   // Les cartes sont posées face cachée ; on les retourne une à une, la plus rare en dernier.
   cards.sort((a, b) => RI(a.c.r) - RI(b.c.r));
   ov.classList.remove("lit", "secret", "quake"); ov.dataset.lv = "";
-  ov.innerHTML = `<i class="aura"></i><i class="flash"></i><i class="glow"></i><div class="prog">${cards.map(() => "<i></i>").join("")}</div><div class="rword"></div>
-    <div class="stack">${cards.map((x, i) => `<div class="s" style="z-index:${50 - i}"><div class="flip">${BACK}<div class="face">${cardHTML(x.c, { tilt: true })}${x.isNew ? `<span class="new">Nouvelle</span>` : ""}</div></div></div>`).join("")}</div>
+  ov.innerHTML = `<i class="aura"></i><i class="flash"></i><i class="glow"></i><div class="prog">${cards.length > 10 ? `<b class="pc">1 / ${cards.length}</b>` : cards.map(() => "<i></i>").join("")}</div><div class="rword"></div>
+    <div class="stack">${cards.map((x, i) => `<div class="s r-${x.c.r}" style="z-index:${200 - i};--rg:var(--r-${x.c.r})"><div class="flip">${BACK}<div class="face">${cardHTML(x.c, { tilt: true })}${x.isNew ? `<span class="new">Nouvelle</span>` : ""}</div></div></div>`).join("")}</div>
     <button class="btn wood sm skip" type="button">Tout voir</button><p class="hint">Touche pour retourner</p>`;
   const els = $$(".stack .s", ov), prog = $$(".prog i", ov), word = $(".rword", ov), glow = $(".glow", ov), hint = $(".hint", ov);
   let i = 0, flipped = false, done = false;
@@ -310,7 +319,7 @@ async function reveal(ov, cards, kind) {
     if (done) return;
     const x = cards[i], el = els[i];
     if (!flipped) {
-      flipped = true; el.querySelector(".flip").classList.add("on"); prog[i].classList.add("on"); SFX.flip();
+      flipped = true; el.querySelector(".flip").classList.add("on"); if (prog[i]) prog[i].classList.add("on"); const pc = $(".prog .pc", ov); if (pc) pc.textContent = `${i + 1} / ${cards.length}`; SFX.flip();
       const lv = RI(x.c.r); setTimeout(() => SFX.reveal(x.c.r), 120);
       word.classList.remove("go"); glow.classList.remove("go");
       ov.style.setProperty("--aura", `var(--r-${x.c.r})`); ov.classList.toggle("lit", lv >= 2); ov.classList.toggle("secret", x.c.r === "S");
@@ -337,10 +346,11 @@ function recap(ov, cards, kind) {
   const nw = cards.filter(x => x.isNew).length;
   ov.innerHTML = `<div class="recap"><h2>${nw ? plural(nw, "nouvelle carte", "nouvelles cartes") + " !" : "Que des doublons…"}</h2>
     <div class="grid">${cards.map((x, i) => `<div class="cell" style="animation-delay:${i * 70}ms" data-k="${esc(x.c.k)}">${cardHTML(x.c)}${x.isNew ? `<span class="new">Nouvelle</span>` : `<span class="cnt">×${OWN[x.c.k] || 1}</span>`}</div>`).join("")}</div>
-    <div class="row" style="justify-content:center">${again ? `<button class="btn" id="re">${kind === "free" ? `Ouvrir le suivant (${s.n})` : "Encore un"}</button>` : ""}<button class="btn wood" id="cl">Continuer</button></div></div>`;
+    <div class="row" style="justify-content:center">${again ? `<button class="btn" id="re">${kind === "free" ? `Ouvrir le suivant (${s.n})` : "Encore un"}</button>` : ""}${kind === "free" && s.n > 1 ? `<button class="btn green" id="reall">Tout ouvrir (${s.n})</button>` : ""}<button class="btn wood" id="cl">Continuer</button></div></div>`;
   $$(".recap .cell", ov).forEach(c => c.onclick = () => openCard(c.dataset.k));
   $("#cl").onclick = () => closeOpen();
   const re = $("#re"); if (re) re.onclick = () => { closeOpen(true); openPack(kind); };
+  const ra = $("#reall"); if (ra) ra.onclick = () => { closeOpen(true); openPack(kind, stock().n); };
 }
 function closeOpen(chain) {
   const ov = $("#open"); ov.hidden = true; ov.className = "open"; ov.dataset.lv = ""; ov.innerHTML = ""; ov.onclick = null; document.body.style.overflow = ""; BUSY = false;

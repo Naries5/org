@@ -626,3 +626,15 @@ h1,h2,h3{font-weight:700;letter-spacing:.005em}
 .secret-word span:nth-child(2){--i:1}.secret-word span:nth-child(3){--i:2}.secret-word span:nth-child(4){--i:3}.secret-word span:nth-child(5){--i:4}.secret-word span:nth-child(6){--i:5}.secret-word span:nth-child(7){--i:6}.secret-word span:nth-child(8){--i:7}.secret-word span:nth-child(9){--i:8}.secret-word span:nth-child(10){--i:9}.secret-word span:nth-child(11){--i:10}.secret-word span:nth-child(12){--i:11}
 @keyframes wave{50%{transform:translateY(-14px) rotate(-4deg)}}
 .open .stack .card.r-S{box-shadow:0 0 40px 10px rgba(255,154,213,.5)}
+
+/* La carte suivante, encore face cachée, brille déjà de la couleur de sa rareté */
+.stack .s .flip:not(.on) .back{--ga:60%;box-shadow:0 4px 0 rgba(0,0,0,.55),inset 0 0 0 6px #0c2416,inset 0 0 0 8px var(--rg),0 0 0 2px var(--rg),0 0 22px 3px color-mix(in srgb,var(--rg) var(--ga),transparent);animation:bglow 1.3s ease-in-out infinite}
+.stack .s.r-C .flip:not(.on) .back,.stack .s.r-PC .flip:not(.on) .back{--ga:35%}
+.stack .s.r-L .flip:not(.on) .back,.stack .s.r-M .flip:not(.on) .back,.stack .s.r-S .flip:not(.on) .back{--ga:85%}
+.stack .s.r-C .flip:not(.on) .back,.stack .s.r-PC .flip:not(.on) .back{animation-duration:2.2s}
+.stack .s.r-L .flip:not(.on) .back,.stack .s.r-M .flip:not(.on) .back{animation-duration:.8s}
+.stack .s.r-S .flip:not(.on) .back{--rg:#ff9ad5;animation:bglow .7s ease-in-out infinite,hue 1.6s linear infinite}
+.stack .s:not(:first-child) .flip:not(.on) .back{animation-play-state:running}
+@keyframes bglow{50%{box-shadow:0 4px 0 rgba(0,0,0,.55),inset 0 0 0 6px #0c2416,inset 0 0 0 8px var(--rg),0 0 0 3px var(--rg),0 0 46px 10px color-mix(in srgb,var(--rg) var(--ga),transparent)}}
+.prog .pc{font-family:var(--disp);font-size:1.2rem;color:var(--sand);text-shadow:0 2px 0 #000}
+.pack .badge{font-size:.95rem}
