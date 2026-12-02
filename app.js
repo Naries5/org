@@ -101,7 +101,12 @@ function svSets(){const ss=S.allSeasons||S.seasons||[],pl=S.allPlayers||S.player
   Object.entries(orgsOf).forEach(([pid,os])=>{const l=[...os];
     if(!l.some(o=>NOPIC_ORGS.has(o))||owner.has(pid))return;
     set.add(pid);if(l.every(o=>NOPIC_ORGS.has(o)))only.add(pid);});
-  _np={src:ss,pl,set,only};return _np;}
+  /* Fiches sans aucune ORG (ni casting, ni award, ni host) et non reliées à un compte : retirées de l'affichage */
+  const active=new Set(Object.keys(orgsOf));ss.forEach(se=>(se.awards||[]).forEach(a=>{if(a.playerId)active.add(a.playerId);}));
+  const hn=new Set();const addH=t=>splitNames(t).forEach(n=>{const k=normName(n);if(k)hn.add(k);});
+  (S.allOrgs||S.orgs||[]).forEach(o=>addH(o.hosts));ss.forEach(se=>{addH(se.hosts);const m=String(se.description||"").match(/Organis[ée]e? par\s*([^.]*)/);if(m)addH(m[1]);});
+  const noOrg=new Set(pl.filter(p=>!p.ownerUid&&!active.has(p.id)&&![p.pseudo,...aliasesOf(p)].some(n=>hn.has(normName(n)))).map(p=>p.id));
+  _np={src:ss,pl,set,only,noOrg};return _np;}
 function noPicSet(){return svSets().set;}
 const noPic=id=>!!id&&!seeAll()&&noPicSet().has(id);
 /* Fiches masquées : seulement Survisland, ou retirées par le joueur lui-même (« Me retirer du wiki »). Les admins voient tout (pour ne rien casser en modifiant une saison). */
@@ -118,7 +123,7 @@ function applyHidden(){const all=S.allPlayers||S.players||[];const h=svSets().on
   if(S.allOrgs)S.orgs=adm?S.allOrgs:S.allOrgs.filter(o=>!HIDDEN_ORGS.has(o.id));
   if(S.allSeasons)S.seasons=adm?S.allSeasons:S.allSeasons.filter(x=>!HIDDEN_ORGS.has(x.orgId));
   if(S.allNews)S.news=adm?S.allNews:S.allNews.filter(x=>!HIDDEN_ORGS.has(x.orgId));
-  if(adm){S.players=all;return;}S.players=all.filter(p=>!S.hiddenIds.has(p.id)||(S.me&&p.ownerUid===S.me));}
+  if(adm){S.players=all;return;}const no=svSets().noOrg||new Set();S.players=all.filter(p=>(!S.hiddenIds.has(p.id)&&!no.has(p.id))||(S.me&&p.ownerUid===S.me));}
 function avatarOf(p){return p?(noPic(p.id)||(p.hidden&&!seeAll()&&p.ownerUid!==S.me)?"":(p.avatar||seasonAvatarMap()[p.id]||"")):"";}
 function framing(f){if(!f||typeof f!=="object")return "";const x=Math.max(0,Math.min(100,+f.x||50)),y=Math.max(0,Math.min(100,+f.y||50)),z=Math.max(1,Math.min(4,+f.z||1));return `object-position:${x}% ${y}%;${z>1?`transform:scale(${z});transform-origin:${x}% ${y}%;`:""}`;}
 const ava=(p,size)=>pic(avatarOf(p),p&&p.pseudo,"avatar "+size,p&&p.avatar&&avatarOf(p)===p.avatar?framing(p.avatarPos):"");
@@ -1117,7 +1122,7 @@ function pagePlayer(id){
   const p=player(id);if(!p)return notFound("Joueur");
   const h=historyOf(p.id);
   const aw=awardsOf(p.id);
-  const orgsPlayed=[...new Set(h.map(x=>x.s.orgId))].map(org).filter(Boolean);
+  const orgsPlayed=sortMyOrgs(p,[...new Set(h.map(x=>x.s.orgId))].map(org).filter(Boolean));const notes=(p.orgNotes&&typeof p.orgNotes==="object")?p.orgNotes:{};
   const mine=!!(S.me&&p.ownerUid===S.me);const canPic=S.canEdit||mine;
   const awc={};aw.forEach(({a})=>{const k=awardLabel(a.name);awc[k]=(awc[k]||0)+1;});
   const trophies=Object.keys(awc).length?`<section class="block"><div class="block-head"><h2>Awards</h2><span class="count">${aw.length}</span></div><div class="pp-aw">${Object.entries(awc).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0],"fr")).map(([n,c])=>`<span class="pp-awc">${esc(n)}${c>1?` <b>×${c}</b>`:""}</span>`).join("")}</div></section>`:"";
@@ -1132,7 +1137,7 @@ function pagePlayer(id){
       ${mole&&won?`<p class="pc-note">Taupe victorieuse</p>`:mole?`<p class="pc-note">La taupe</p>`:isTaupeOrg(o)&&pl===1&&!won?`<p class="pc-note">Meilleur enquêteur</p>`:c.note?`<p class="pc-note">${esc(c.note)}</p>`:""}${sa.length?`<p class="pc-aw">${sa.map(a=>`<span>${esc(awardLabel(a.name))}</span>`).join("")}</p>`:""}</a>`;}).join("");
   setTimeout(()=>document.querySelectorAll(".pc[data-pc-src],.pin-card[data-pc-src]").forEach(a=>hueColors(a.dataset.pcSrc,r=>{if(r)a.style.setProperty("--pc",r.t1);})),0);
   const bn=imgSrc(p.banner);const av=avatarOf(p);
-  const facts=[pronounsOf(p)&&`<span>${esc(pronounsOf(p))}</span>`,p.discord&&`<span>Discord : <b>${esc(p.discord)}</b></span>`,aliasesOf(p).length&&`<span>aussi « ${aliasesOf(p).map(esc).join(" », « ")} »</span>`].filter(Boolean);
+  const facts=[pronounsOf(p)&&`<span>${esc(pronounsOf(p))}</span>`,p.discord&&`<span>Discord : <b>${esc(p.discord)}</b></span>`,aliasesOf(p).length&&`<span>aussi « ${aliasesOf(p).map(esc).join(" », « ")} »</span>`,gamesOf(p).length&&`<span>Joue sur : <b>${gamesOf(p).map(g=>GAMES[g]).join(", ")}</b></span>`].filter(Boolean);
   return `<div class="crumbs"><a href="#joueurs">Joueurs</a><span>/</span><span>${esc(p.pseudo)}</span>${shareBtn("j",p.id)}</div>
   <header class="ph${bn?" has-bn":""}">
     <div class="ph-bn">${bn?`<img src="${esc(bn)}" alt="" style="${framing(p.bannerPos)}">`:""}${canPic?`<span class="ph-bn-btns">${bn?`<button type="button" class="btn sm" data-act="frame-banner" data-id="${esc(p.id)}">Recadrer</button>`:""}<button type="button" class="btn sm" data-act="edit-banner" data-id="${esc(p.id)}">${bn?"Changer":"+ Ajouter une bannière"}</button></span>`:""}</div>
@@ -1143,10 +1148,12 @@ function pagePlayer(id){
       ${playerActions(p)}
     </div>
     ${p.bio?`<div class="ph-bio">${richText(p.bio)}</div>`:""}
-    ${(()=>{const pins=(Array.isArray(p.pinnedOrgs)?p.pinnedOrgs:[]).map(org).filter(Boolean);if(!pins.length)return "";const hb=hostedBy(p);
+    ${(()=>{const pins=sortMyOrgs(p,(Array.isArray(p.pinnedOrgs)?p.pinnedOrgs:[]).map(org).filter(Boolean));if(!pins.length)return "";const hb=hostedBy(p);
       return `<div class="pin-row">${pins.map(o=>{const hs=h.filter(x=>x.s.orgId===o.id);const best=Math.min(...hs.map(x=>Number(x.c.place)).filter(Boolean),999);const wins=hs.filter(x=>isSeasonWinner(x.s,x.c)).length;const host=hb.orgs.some(x=>x.id===o.id);const u=imgSrc(orgLogoVal(o));
-        return `<a class="pin-card" href="#org-${esc(o.id)}"${u?` data-pc-src="${esc(u)}"`:""}><span class="pin-tag">${ico("pin",12)} Épinglée</span>${pic(orgLogoVal(o),o.name,"pin-logo")}<span class="pin-txt"><b>${esc(o.name)}</b><small>${[hs.length?hs.length+" saison"+(hs.length>1?"s":""):"",wins?wins+" victoire"+(wins>1?"s":""):best<999?"meilleure place : "+best+"e":"",host?"Host":""].filter(Boolean).join(", ")}</small></span></a>`;}).join("")}</div>`;})()}
-    ${(()=>{const pinned=new Set(Array.isArray(p.pinnedOrgs)?p.pinnedOrgs:[]);const rest=orgsPlayed.filter(o=>!pinned.has(o.id));return rest.length?`<p class="ph-orgs">${rest.map(o=>`<a href="#org-${esc(o.id)}" title="${esc(o.name)}">${pic(orgLogoVal(o),o.name,"pp-hl")}<span>${esc(o.name)}</span></a>`).join("")}</p>`:"";})()}
+        return `<a class="pin-card" href="#org-${esc(o.id)}"${u?` data-pc-src="${esc(u)}"`:""}><span class="pin-tag">${ico("pin",12)} Épinglée</span>${pic(orgLogoVal(o),o.name,"pin-logo")}<span class="pin-txt"><b>${esc(o.name)}</b><small>${[hs.length?hs.length+" saison"+(hs.length>1?"s":""):"",wins?wins+" victoire"+(wins>1?"s":""):best<999?"meilleure place : "+best+"e":"",host?"Host":""].filter(Boolean).join(", ")}</small>${notes[o.id]?`<small class="pin-note">${esc(notes[o.id])}</small>`:""}</span></a>`;}).join("")}</div>`;})()}
+    ${(()=>{const pinned=new Set(Array.isArray(p.pinnedOrgs)?p.pinnedOrgs:[]);const rest=orgsPlayed.filter(o=>!pinned.has(o.id));if(!rest.length)return "";
+      const withN=rest.filter(o=>notes[o.id]),without=rest.filter(o=>!notes[o.id]);
+      return `${withN.length?`<ul class="ph-orgl">${withN.map(o=>`<li><a href="#org-${esc(o.id)}">${pic(orgLogoVal(o),o.name,"pp-hl")}<b>${esc(o.name)}</b></a><span>${esc(notes[o.id])}</span></li>`).join("")}</ul>`:""}${without.length?`<p class="ph-orgs">${without.map(o=>`<a href="#org-${esc(o.id)}" title="${esc(o.name)}">${pic(orgLogoVal(o),o.name,"pp-hl")}<span>${esc(o.name)}</span></a>`).join("")}</p>`:""}`;})()}
   </header>
   ${h.length?pStatsHtml(h,p.id):""}
   <section class="block"><div class="block-head"><h2>Parcours</h2><span class="count">${h.length}</span></div>
@@ -1453,6 +1460,9 @@ function seasonForm(s,orgId){
     }});
 }
 
+const GAMES={minecraft:"Minecraft",roblox:"Roblox"};
+function gamesOf(p){return (Array.isArray(p&&p.games)?p.games:[]).filter(g=>GAMES[g]);}
+function sortMyOrgs(p,list){const ord=Array.isArray(p&&p.orgOrder)?p.orgOrder:[];if(!ord.length)return list;const r=id=>{const i=ord.indexOf(id);return i<0?1e6:i;};return [...list].sort((a,b)=>r(a.id)-r(b.id));}
 function playerForm(p,own){
   const isNew=!p;p=p||{};
   if(isNew&&own){const pr=S.profile||{};p={pseudo:pr.discord_name||"",discord:pr.discord_name||"",ownerUid:S.me};}
@@ -1464,13 +1474,21 @@ function playerForm(p,own){
     ${imageField("avatar",p.avatar,"Photo de profil",true,"avatar",p.avatarPos)}
     ${imageField("banner",p.banner,"Bannière (en haut du profil)",false,"banner",p.bannerPos)}
     ${(()=>{if(isNew)return "";const ids=new Set([...historyOf(p.id).map(x=>x.s.orgId),...hostedBy(p).orgs.map(o=>o.id)]);const list=[...ids].map(org).filter(Boolean).sort((a,b)=>String(a.name).localeCompare(String(b.name),"fr"));if(!list.length)return "";const cur=Array.isArray(p.pinnedOrgs)?p.pinnedOrgs:[];
-      return field("ORGs épinglées (3 maximum)",`<div class="checks pin-checks">${list.map(o=>`<label class="chk"><input type="checkbox" name="pin" value="${esc(o.id)}"${cur.includes(o.id)?" checked":""}> ${esc(o.name)}</label>`).join("")}</div>`,"Elles sont mises en avant en haut de ton profil.");})()}
+      const ord=sortMyOrgs(p,list);const nt=(p.orgNotes&&typeof p.orgNotes==="object")?p.orgNotes:{};
+      return field("Mes ORGs : ordre et commentaires",`<ol class="myorgs">${ord.map(o=>`<li data-oid="${esc(o.id)}"><span class="mo-n">${pic(orgLogoVal(o),o.name,"pp-hl")}<b>${esc(o.name)}</b></span><span class="mo-b"><button type="button" class="btn sm" data-mo="up" aria-label="Monter ${esc(o.name)}">↑</button><button type="button" class="btn sm" data-mo="down" aria-label="Descendre ${esc(o.name)}">↓</button></span><input name="onote_${esc(o.id)}" maxlength="160" value="${esc(nt[o.id]||"")}" placeholder="Un commentaire (facultatif)" aria-label="Commentaire pour ${esc(o.name)}"></li>`).join("")}</ol>`,"L'ordre choisi est celui de ton profil. Les commentaires s'affichent à côté de l'ORG.")+field("ORGs épinglées (3 maximum)",`<div class="checks pin-checks">${list.map(o=>`<label class="chk"><input type="checkbox" name="pin" value="${esc(o.id)}"${cur.includes(o.id)?" checked":""}> ${esc(o.name)}</label>`).join("")}</div>`,"Elles sont mises en avant en haut de ton profil.");})()}
     <div class="frow">${field("Devise",inp("tagline",p.tagline,'maxlength="80" placeholder="ex : Je ne joue pas, je survis."'))}${field("Couleur du profil",`<span class="acc-in"><input type="color" id="f-accent" name="accent" value="${esc(/^#[0-9a-f]{6}$/i.test(p.accent||"")?p.accent:"#ffc23d")}"><label class="chk"><input type="checkbox" name="accentAuto" ${p.accent?"":"checked"}> Automatique (d'après la bannière ou la photo)</label></span>`)}</div>
     ${field("Pseudo Discord",inp("discord",p.discord,'maxlength="40" placeholder="ex : pseudo#0000 ou @pseudo"'))}
+    ${field("Jeux que je possède",`<div class="checks">${Object.entries(GAMES).map(([k,l])=>`<label class="chk"><input type="checkbox" name="game" value="${k}"${gamesOf(p).includes(k)?" checked":""}> ${l}</label>`).join("")}</div>`,"Utile pour savoir à quelles ORGs tu peux participer.")}
     ${field("Bio",area("bio",p.bio,'rows="4" maxlength="2000" placeholder="Style de jeu, faits marquants…"'))}`,
+    onMount:form=>{form.addEventListener("click",e=>{const b=e.target.closest("[data-mo]");if(!b)return;e.preventDefault();const li=b.closest("li");const ol=li.parentNode;
+      if(b.dataset.mo==="up"&&li.previousElementSibling)ol.insertBefore(li,li.previousElementSibling);
+      if(b.dataset.mo==="down"&&li.nextElementSibling)ol.insertBefore(li.nextElementSibling,li);b.focus();});},
     onSave:async f=>{
       const v=vals(f);const id=p.id||uid("p");const t=nowIso();
-      const data=Object.assign(strip(p),{pseudo:v.pseudo,precision:v.precision,pronouns:v.pronouns,aliases:(v.aliases||"").split(",").map(x=>x.trim()).filter(Boolean),discord:v.discord,bio:v.bio,tagline:v.tagline||"",pinnedOrgs:f.querySelector("[name=pin]")?[...f.querySelectorAll("[name=pin]:checked")].map(x=>x.value).slice(0,3):(p.pinnedOrgs||[]),accent:f.querySelector("[name=accentAuto]").checked?"":(v.accent||""),avatar:await resolveImage(f,"avatar",p.avatar),banner:await resolveImage(f,"banner",p.banner),avatarPos:(f._pos||{}).avatar||p.avatarPos||null,bannerPos:(f._pos||{}).banner||p.bannerPos||null,updatedAt:t});
+      const data=Object.assign(strip(p),{pseudo:v.pseudo,precision:v.precision,pronouns:v.pronouns,aliases:(v.aliases||"").split(",").map(x=>x.trim()).filter(Boolean),discord:v.discord,bio:v.bio,tagline:v.tagline||"",games:[...f.querySelectorAll("[name=game]:checked")].map(x=>x.value),
+        orgOrder:f.querySelector(".myorgs")?[...f.querySelectorAll(".myorgs li")].map(li=>li.dataset.oid):(p.orgOrder||[]),
+        orgNotes:f.querySelector(".myorgs")?Object.fromEntries([...f.querySelectorAll(".myorgs li")].map(li=>[li.dataset.oid,(f.querySelector(`[name="onote_${CSS.escape(li.dataset.oid)}"]`)||{}).value||""]).filter(x=>x[1].trim()).map(x=>[x[0],x[1].trim().slice(0,160)])):(p.orgNotes||{}),
+        pinnedOrgs:f.querySelector("[name=pin]")?[...f.querySelectorAll("[name=pin]:checked")].map(x=>x.value).slice(0,3):(p.pinnedOrgs||[]),accent:f.querySelector("[name=accentAuto]").checked?"":(v.accent||""),avatar:await resolveImage(f,"avatar",p.avatar),banner:await resolveImage(f,"banner",p.banner),avatarPos:(f._pos||{}).avatar||p.avatarPos||null,bannerPos:(f._pos||{}).banner||p.bannerPos||null,updatedAt:t});
       if(isNew)data.createdAt=t;
       await db.doc("players/"+id).set(data);
       toast(isNew?(own?"Ta fiche est créée":"Joueur ajouté"):"Profil mis à jour");
@@ -1515,7 +1533,7 @@ function castEditor(s){
   const teams=(s.teams||[]).map(t=>({id:t.id,name:t.name||"",color:t.color||"#888888"}));
   const draft=(s.cast||[]).map(c=>({playerId:c.playerId||"",place:c.place==null?"":c.place,note:c.note||"",team:c.team||"",team2:c.team2||"",team3:c.team3||""}));
   const extra=[];
-  const plist=()=>{const all=[...(S.isAdmin&&S.allPlayers?S.allPlayers:S.players)];extra.forEach(x=>{if(!all.some(p=>p.id===x.id))all.push(x);});return all.sort((a,b)=>String(a.pseudo).localeCompare(String(b.pseudo),"fr"));};
+  const plist=()=>{const all=[...((S.isAdmin||S.isHost)&&S.allPlayers?S.allPlayers:S.players)];extra.forEach(x=>{if(!all.some(p=>p.id===x.id))all.push(x);});return all.sort((a,b)=>String(a.pseudo).localeCompare(String(b.pseudo),"fr"));};
   const tOpts=cur=>`<option value="">—</option>`+teams.map(t=>`<option value="${esc(t.id)}"${t.id===cur?" selected":""}>${esc(t.name||"Équipe sans nom")}</option>`).join("");
   const teamRows=()=>teams.length?teams.map((t,i)=>`<div class="trow" data-i="${i}"><input type="color" data-k="color" id="t-c-${i}" value="${esc(t.color)}" aria-label="Couleur de l'équipe ${i+1}"><input data-k="name" id="t-n-${i}" value="${esc(t.name)}" maxlength="30" placeholder="Nom de l'équipe" aria-label="Nom de l'équipe ${i+1}"><button type="button" class="icon-btn" data-rmt="${i}" aria-label="Retirer cette équipe">×</button></div>`).join(""):`<p class="muted">Pas d'équipes. Ajoutes-en si ta saison a des tribus ou des camps.</p>`;
   const rows=()=>draft.length?`<div class="crow head" aria-hidden="true"><span>Joueur</span><span>Place</span>${teams.length?"<span>Équipe 1</span><span>Équipe 2</span><span>Équipe 3</span>":""}<span>Mention</span><span></span></div>`+draft.map((c,i)=>`<div class="crow${teams.length?" wt":""}" data-i="${i}">

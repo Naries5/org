@@ -6,17 +6,24 @@ const LIMIT = { orgs: 1000, seasons: 100, players: 1000, news: 500, site: 20 };
 const HIDDEN_ORGS = ["osurvisland"];
 // Joueurs passés par Survisland : any = au moins une saison, only = uniquement Survisland, nopic = passés par Survisland sans compte relié
 let SV = null;
+function normName(x) { return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 async function svInfo() {
   if (SV && Date.now() - SV.t < 300000) return SV;
   try {
-    const [r1, r2] = await Promise.all([get("seasons?select=orgId:data->>orgId,cast:data->cast&limit=5000"), get("players?select=id&data->>ownerUid=not.is.null&limit=10000")]);
-    if (!r1.ok || !r2.ok) return SV;
-    const orgsOf = {};
-    (await r1.json()).forEach(s => (Array.isArray(s.cast) ? s.cast : []).forEach(c => { if (c && c.playerId) (orgsOf[c.playerId] = orgsOf[c.playerId] || new Set()).add(s.orgId); }));
+    const [r1, r2, r3] = await Promise.all([get("seasons?select=orgId:data->>orgId,cast:data->cast,awards:data->awards,hosts:data->>hosts,description:data->>description&limit=5000"), get("players?select=id&data->>ownerUid=not.is.null&limit=10000"), get("orgs?select=hosts:data->>hosts&limit=5000")]);
+    if (!r1.ok || !r2.ok || !r3.ok) return SV;
+    const orgsOf = {}, active = new Set(), hostNames = new Set();
+    const addH = t => String(t || "").split(/\s*(?:,|&|\/|\bet\b|\(|\)|assist[ée]e?s? par|avec l'aide de)\s*/).forEach(n => { const k = normName(n); if (k) hostNames.add(k); });
+    (await r1.json()).forEach(s => {
+      (Array.isArray(s.cast) ? s.cast : []).forEach(c => { if (c && c.playerId) { active.add(c.playerId); (orgsOf[c.playerId] = orgsOf[c.playerId] || new Set()).add(s.orgId); } });
+      (Array.isArray(s.awards) ? s.awards : []).forEach(a => { if (a && a.playerId) active.add(a.playerId); });
+      addH(s.hosts); const m = String(s.description || "").match(/Organis[ée]e? par\s*([^.]*)/); if (m) addH(m[1]);
+    });
+    (await r3.json()).forEach(o => addH(o.hosts));
     const linked = new Set((await r2.json()).map(p => p.id));
     const any = new Set(), only = new Set(), nopic = new Set();
     Object.entries(orgsOf).forEach(([id, os]) => { const l = [...os]; if (!l.some(o => HIDDEN_ORGS.includes(o))) return; any.add(id); if (l.every(o => HIDDEN_ORGS.includes(o))) only.add(id); if (!linked.has(id)) nopic.add(id); });
-    SV = { t: Date.now(), any, only, nopic };
+    SV = { t: Date.now(), any, only, nopic, active, hostNames };
   } catch (e) {}
   return SV;
 }
@@ -70,6 +77,8 @@ module.exports = async (req, res) => {
     if (t === "players") {
       // fiches des joueurs qui n'ont fait que Survisland et ne sont reliées à aucun compte : retirées
       rows = rows.filter(x => !(sv.only.has(x.id) && !x.data.ownerUid));
+      // fiches sans aucune ORG (ni casting, ni award, ni host) et non reliées à un compte : retirées
+      if (sv.active) rows = rows.filter(x => x.data.ownerUid || sv.active.has(x.id) || [x.data.pseudo, ...(Array.isArray(x.data.aliases) ? x.data.aliases : [])].some(n => sv.hostNames.has(normName(n))));
       rows.forEach(x => { if (sv.any.has(x.id) && !x.data.ownerUid) { delete x.data.avatar; delete x.data.banner; } });
     } else {
       rows.forEach(x => { if (Array.isArray(x.data.cast)) x.data.cast.forEach(c => { if (c && sv.nopic.has(c.playerId)) delete c.sAvatar; }); });
