@@ -1168,17 +1168,17 @@ function pagePlayer(id){
     <div class="pf-cover${bn?"":" nobn"}">${bn?`<img src="${esc(bn)}" alt="" style="${framing(p.bannerPos)}">`:""}${canPic?`<span class="pf-cover-b">${bn?`<button type="button" class="btn sm" data-act="frame-banner" data-id="${esc(p.id)}">Recadrer</button>`:""}<button type="button" class="btn sm" data-act="edit-banner" data-id="${esc(p.id)}">${bn?"Changer la bannière":"Ajouter une bannière"}</button></span>`:""}</div>
     <div class="pf-head${bn?"":" nobn"}">
       <div class="pf-avw">${canPic?`<button type="button" class="pf-av picbtn" data-act="pic-player" data-id="${esc(p.id)}" aria-label="Changer la photo">${avIm}<span class="pb-l">Changer</span></button>${p.avatar?`<button type="button" class="pf-fr" data-act="frame-avatar" data-id="${esc(p.id)}" aria-label="Recadrer la photo">Recadrer</button>`:""}`:`<div class="pf-av">${avIm}</div>`}</div>
-      <div class="pf-id">
+      <div class="pf-main">
         <h1>${esc(p.pseudo)}${p.precision?` <small>(${esc(p.precision)})</small>`:""}${p.ownerUid?` <span class="pl-ok" title="Compte relié sur le site">✓</span>`:""}</h1>
         ${facts.length||mine?`<p class="pf-facts">${mine?`<span class="pf-me">C'est ton profil</span>`:""}${facts.join("")}</p>`:""}
-        ${p.tagline?`<p class="pf-tag">${esc(p.tagline)}</p>`:""}
+        ${p.tagline?`<p class="pf-tag">« ${esc(p.tagline)} »</p>`:""}
+        ${p.bio?`<div class="pf-bio">${richText(p.bio)}</div>`:""}
+        <div class="pf-act">${playerActions(p)}</div>
       </div>
-      <div class="pf-act">${playerActions(p)}</div>
+      <dl class="pf-nums">
+        <div><dd>${h.length}</dd><dt>saison${h.length>1?"s":""}</dt></div><div><dd>${wins}</dd><dt>victoire${wins>1?"s":""}</dt></div><div><dd>${top3}</dd><dt>top 3</dt></div><div><dd>${aw.length}</dd><dt>award${aw.length>1?"s":""}</dt></div>${hb.orgs.length?`<div><dd>${hb.orgs.length}</dd><dt>host</dt></div>`:""}
+      </dl>
     </div>
-    ${p.bio?`<div class="pf-bio">${richText(p.bio)}</div>`:""}
-    <dl class="pf-nums">
-      <div><dt>Saisons</dt><dd>${h.length}</dd></div><div><dt>Victoires</dt><dd>${wins}</dd></div><div><dt>Top 3</dt><dd>${top3}</dd></div><div><dt>Awards</dt><dd>${aw.length}</dd></div><div><dt>ORGs</dt><dd>${orgsPlayed.length}</dd></div>${hb.orgs.length?`<div><dt>Host</dt><dd>${hb.orgs.length}</dd></div>`:""}
-    </dl>
     ${pins.length?`<section class="pf-fav"><h2 class="pf-h">ORGs favorites</h2><div class="pf-fav-row">${pins.map(o=>`<a class="pf-fo" href="#org-${esc(o.id)}"><span class="pf-fo-pic">${pic(orgLogoVal(o),o.tag||o.name,"logo")}</span><b>${esc(o.name)}</b><small>${esc(orgRow(o))}</small>${notes[o.id]?`<small class="pf-note">« ${esc(notes[o.id])} »</small>`:""}</a>`).join("")}</div></section>`:""}
     <nav class="pf-tabs" role="tablist" aria-label="Sections du profil">${tabs.map(([k,l,n],i)=>`<button type="button" role="tab" data-pftab="${k}" aria-selected="${i===0}">${l}${n!==""&&n!=null?` <span>${n}</span>`:""}</button>`).join("")}</nav>
     <div class="pf-pane" data-pfpane="parcours">
