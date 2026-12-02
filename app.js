@@ -1157,28 +1157,42 @@ function pagePlayer(id){
   setTimeout(()=>document.querySelectorAll(".pc[data-pc-src],.pin-card[data-pc-src]").forEach(a=>hueColors(a.dataset.pcSrc,r=>{if(r)a.style.setProperty("--pc",r.t1);})),0);
   const bn=imgSrc(p.banner);const av=avatarOf(p);
   const facts=[pronounsOf(p)&&`<span>${esc(pronounsOf(p))}</span>`,p.discord&&`<span>Discord : <b>${esc(p.discord)}</b></span>`,aliasesOf(p).length&&`<span>aussi « ${aliasesOf(p).map(esc).join(" », « ")} »</span>`,gamesOf(p).length&&`<span>Joue sur : <b>${gamesOf(p).map(g=>GAMES[g]).join(", ")}</b></span>`].filter(Boolean);
+  const wins=h.filter(x=>isSeasonWinner(x.s,x.c)).length,top3=h.filter(x=>{const n=Number(x.c.place);return n&&n<=3;}).length;
+  const pins=sortMyOrgs(p,(Array.isArray(p.pinnedOrgs)?p.pinnedOrgs:[]).map(org).filter(Boolean));
+  const avIm=av?`<img src="${esc(imgSrc(av))}" alt="" style="${p.avatar&&av===p.avatar?framing(p.avatarPos):""}">`:`<span class="pf-ini">${esc(initials(p.pseudo))}</span>`;
+  const orgRow=o=>{const hs=h.filter(x=>x.s.orgId===o.id);const w=hs.filter(x=>isSeasonWinner(x.s,x.c)).length;const best=Math.min(...hs.map(x=>Number(x.c.place)).filter(Boolean),999);const host=hb.orgs.some(x=>x.id===o.id);
+    return [hs.length?hs.length+" saison"+(hs.length>1?"s":""):"",w?w+" victoire"+(w>1?"s":""):best<999?"meilleure place : "+best+"e":"",host?"host":""].filter(Boolean).join(" · ");};
+  const tabs=[["parcours","Parcours",h.length],["orgs","ORGs",orgsPlayed.length],["stats","Stats",""],trophies?["awards","Awards",aw.length]:null,host?["host","Host",hb.orgs.length]:null].filter(Boolean);
   return `<div class="crumbs"><a href="#joueurs">Joueurs</a><span>/</span><span>${esc(p.pseudo)}</span>${shareBtn("j",p.id)}</div>
-  <header class="ph${bn?" has-bn":""}">
-    <div class="ph-bn">${bn?`<img src="${esc(bn)}" alt="" style="${framing(p.bannerPos)}">`:""}${canPic?`<span class="ph-bn-btns">${bn?`<button type="button" class="btn sm" data-act="frame-banner" data-id="${esc(p.id)}">Recadrer</button>`:""}<button type="button" class="btn sm" data-act="edit-banner" data-id="${esc(p.id)}">${bn?"Changer":"+ Ajouter une bannière"}</button></span>`:""}</div>
-    <div class="ph-row">
-      ${(()=>{const im=av?`<img src="${esc(imgSrc(av))}" alt="" style="${p.avatar&&av===p.avatar?framing(p.avatarPos):""}">`:bigImg(av,p.pseudo);return canPic?`<div class="ph-avw"><button type="button" class="ph-av picbtn" data-act="pic-player" data-id="${esc(p.id)}" aria-label="Changer la photo">${im}<span class="pb-l">Changer</span></button>${p.avatar?`<button type="button" class="ph-fr" data-act="frame-avatar" data-id="${esc(p.id)}" title="Recadrer la photo" aria-label="Recadrer la photo">⤧</button>`:""}</div>`:`<div class="ph-av">${im}</div>`;})()}
-      <div class="ph-id">${p.precision?`<p class="eyebrow">${esc(p.precision)}</p>`:""}<h1>${esc(p.pseudo)}</h1>${p.tagline?`<p class="ph-tag">${esc(p.tagline)}</p>`:""}
-        <p class="ph-facts">${mine?`<span class="claimed">C'est ton profil</span>`:""}${facts.join("")}</p></div>
-      ${playerActions(p)}
+  <div class="pf">
+    <div class="pf-cover${bn?"":" empty"}">${bn?`<img src="${esc(bn)}" alt="" style="${framing(p.bannerPos)}">`:""}${canPic?`<span class="pf-cover-b">${bn?`<button type="button" class="btn sm" data-act="frame-banner" data-id="${esc(p.id)}">Recadrer</button>`:""}<button type="button" class="btn sm" data-act="edit-banner" data-id="${esc(p.id)}">${bn?"Changer la bannière":"Ajouter une bannière"}</button></span>`:""}</div>
+    <div class="pf-head">
+      <div class="pf-avw">${canPic?`<button type="button" class="pf-av picbtn" data-act="pic-player" data-id="${esc(p.id)}" aria-label="Changer la photo">${avIm}<span class="pb-l">Changer</span></button>${p.avatar?`<button type="button" class="pf-fr" data-act="frame-avatar" data-id="${esc(p.id)}" aria-label="Recadrer la photo">Recadrer</button>`:""}`:`<div class="pf-av">${avIm}</div>`}</div>
+      <div class="pf-id">
+        <h1>${esc(p.pseudo)}${p.precision?` <small>(${esc(p.precision)})</small>`:""}${p.ownerUid?` <span class="pl-ok" title="Compte relié sur le site">✓</span>`:""}</h1>
+        ${facts.length||mine?`<p class="pf-facts">${mine?`<span class="pf-me">C'est ton profil</span>`:""}${facts.join("")}</p>`:""}
+        ${p.tagline?`<p class="pf-tag">${esc(p.tagline)}</p>`:""}
+      </div>
+      <div class="pf-act">${playerActions(p)}</div>
     </div>
-    ${p.bio?`<div class="ph-bio">${richText(p.bio)}</div>`:""}
-    ${(()=>{const pins=sortMyOrgs(p,(Array.isArray(p.pinnedOrgs)?p.pinnedOrgs:[]).map(org).filter(Boolean));if(!pins.length)return "";const hb=hostedBy(p);
-      return `<div class="pin-row">${pins.map(o=>{const hs=h.filter(x=>x.s.orgId===o.id);const best=Math.min(...hs.map(x=>Number(x.c.place)).filter(Boolean),999);const wins=hs.filter(x=>isSeasonWinner(x.s,x.c)).length;const host=hb.orgs.some(x=>x.id===o.id);const u=imgSrc(orgLogoVal(o));
-        return `<a class="pin-card" href="#org-${esc(o.id)}"${u?` data-pc-src="${esc(u)}"`:""}><span class="pin-tag">${ico("pin",12)} Épinglée</span>${pic(orgLogoVal(o),o.name,"pin-logo")}<span class="pin-txt"><b>${esc(o.name)}</b><small>${[hs.length?hs.length+" saison"+(hs.length>1?"s":""):"",wins?wins+" victoire"+(wins>1?"s":""):best<999?"meilleure place : "+best+"e":"",host?"Host":""].filter(Boolean).join(", ")}</small>${notes[o.id]?`<small class="pin-note">${esc(notes[o.id])}</small>`:""}</span></a>`;}).join("")}</div>`;})()}
-    ${(()=>{const pinned=new Set(Array.isArray(p.pinnedOrgs)?p.pinnedOrgs:[]);const rest=orgsPlayed.filter(o=>!pinned.has(o.id));if(!rest.length)return "";
-      const withN=rest.filter(o=>notes[o.id]),without=rest.filter(o=>!notes[o.id]);
-      return `${withN.length?`<ul class="ph-orgl">${withN.map(o=>`<li><a href="#org-${esc(o.id)}">${pic(orgLogoVal(o),o.name,"pp-hl")}<b>${esc(o.name)}</b></a><span>${esc(notes[o.id])}</span></li>`).join("")}</ul>`:""}${without.length?`<p class="ph-orgs">${without.map(o=>`<a href="#org-${esc(o.id)}" title="${esc(o.name)}">${pic(orgLogoVal(o),o.name,"pp-hl")}<span>${esc(o.name)}</span></a>`).join("")}</p>`:""}`;})()}
-  </header>
-  ${h.length?pStatsHtml(h,p.id):""}
-  <section class="block"><div class="block-head"><h2>Parcours</h2><span class="count">${h.length}</span>${canArrange&&h.length>1?`<span class="actions"><button type="button" class="btn sm" data-act="arrange-runs" data-id="${esc(p.id)}">Organiser mes saisons</button></span>`:""}</div>
-  ${h.length?`<div class="pc-grid">${runs}</div>`:`<p class="muted">Ce joueur n'apparaît encore dans aucun casting.</p>`}</section>
-  ${trophies}${host}`;
+    ${p.bio?`<div class="pf-bio">${richText(p.bio)}</div>`:""}
+    <dl class="pf-nums">
+      <div><dt>Saisons</dt><dd>${h.length}</dd></div><div><dt>Victoires</dt><dd>${wins}</dd></div><div><dt>Top 3</dt><dd>${top3}</dd></div><div><dt>Awards</dt><dd>${aw.length}</dd></div><div><dt>ORGs</dt><dd>${orgsPlayed.length}</dd></div>${hb.orgs.length?`<div><dt>Host</dt><dd>${hb.orgs.length}</dd></div>`:""}
+    </dl>
+    ${pins.length?`<section class="pf-fav"><h2 class="pf-h">ORGs favorites</h2><div class="pf-fav-row">${pins.map(o=>`<a class="pf-fo" href="#org-${esc(o.id)}"><span class="pf-fo-pic">${pic(orgLogoVal(o),o.tag||o.name,"logo")}</span><b>${esc(o.name)}</b><small>${esc(orgRow(o))}</small>${notes[o.id]?`<small class="pf-note">« ${esc(notes[o.id])} »</small>`:""}</a>`).join("")}</div></section>`:""}
+    <nav class="pf-tabs" role="tablist" aria-label="Sections du profil">${tabs.map(([k,l,n],i)=>`<button type="button" role="tab" data-pftab="${k}" aria-selected="${i===0}">${l}${n!==""&&n!=null?` <span>${n}</span>`:""}</button>`).join("")}</nav>
+    <div class="pf-pane" data-pfpane="parcours">
+      ${canArrange&&h.length>1?`<p class="pf-tools"><button type="button" class="btn sm" data-act="arrange-runs" data-id="${esc(p.id)}">Organiser mes saisons</button></p>`:""}
+      ${h.length?`<div class="pc-grid">${runs}</div>`:`<p class="muted">Ce joueur n'apparaît encore dans aucun casting.</p>`}
+    </div>
+    <div class="pf-pane" data-pfpane="orgs" hidden>${orgsPlayed.length?`<ul class="pf-orgs">${orgsPlayed.map(o=>`<li><a href="#org-${esc(o.id)}">${pic(orgLogoVal(o),o.tag||o.name,"logo")}<span><b>${esc(o.name)}</b><small>${esc(orgRow(o))}</small></span></a>${notes[o.id]?`<p class="pf-note">« ${esc(notes[o.id])} »</p>`:""}</li>`).join("")}</ul>`:`<p class="muted">Aucune ORG pour l'instant.</p>`}</div>
+    <div class="pf-pane" data-pfpane="stats" hidden>${h.length?pStatsHtml(h,p.id):`<p class="muted">Pas encore de statistiques.</p>`}</div>
+    ${trophies?`<div class="pf-pane" data-pfpane="awards" hidden>${trophies}</div>`:""}
+    ${host?`<div class="pf-pane" data-pfpane="host" hidden>${host}</div>`:""}
+  </div>`;
 }
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-pftab]");if(!b)return;const root=b.closest(".pf");
+  root.querySelectorAll("[data-pftab]").forEach(x=>x.setAttribute("aria-selected",x===b));root.querySelectorAll("[data-pfpane]").forEach(x=>x.hidden=x.dataset.pfpane!==b.dataset.pftab);});
 
 function pageNews(){
   const list=[...S.news].sort(byDateDesc);

@@ -1559,3 +1559,61 @@ html[data-vt="back"]::view-transition-new(root){animation:vt-in-l .42s var(--eas
 .ph-av{border:0!important;box-shadow:none!important}
 .ph:not(.has-bn) .ph-bn{height:56px!important;background:none!important}
 .ph:not(.has-bn) .ph-row{margin-top:0!important}
+
+/* ===== Profil v2 : bannière, photo ronde qui mord dessus, chiffres à la Letterboxd, onglets à la Twitter ===== */
+.pf{margin:0 0 40px}
+.pf-cover{position:relative;height:210px;border-radius:6px;overflow:hidden;background:var(--surface)}
+.pf-cover.empty{height:90px;background:var(--surface)}
+.pf-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-cover-b{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.pf-cover-b .btn{background:rgba(0,0,0,.72)!important;color:#fff!important;border-color:transparent!important}
+.pf-head{display:flex;align-items:flex-end;gap:20px;padding:0 4px;margin-top:-56px;flex-wrap:wrap}
+.pf-avw{position:relative;flex:none}
+.pf-av{display:block;width:132px;height:132px;border-radius:50%;overflow:hidden;border:5px solid var(--bg);background:var(--surface-2);padding:0;position:relative}
+.pf-av img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-ini{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-weight:800;font-size:2.4rem;color:var(--muted)}
+.pf-fr{position:absolute;left:50%;transform:translateX(-50%);bottom:-6px;font:inherit;font-size:.72rem;padding:2px 8px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--muted);cursor:pointer}
+.pf-id{flex:1 1 280px;min-width:0;padding-bottom:6px}
+.pf-id h1{margin:0;font-family:var(--font-body)!important;font-size:1.9rem!important;font-weight:800;line-height:1.15;color:var(--ink)!important;letter-spacing:-.01em}
+.pf-id h1 small{font-size:1rem;font-weight:500;color:var(--muted)}
+.pf-facts{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:.9rem}
+.pf-facts b{color:var(--ink);font-weight:600}
+.pf-me{color:var(--ok);font-weight:600}
+.pf-tag{margin:6px 0 0;font-style:italic;color:var(--ink)}
+.pf-act{padding-bottom:8px}
+.pf-act .actions,.pf-act>*{display:flex;flex-wrap:wrap;gap:8px}
+.pf-bio{margin:16px 4px 0;max-width:720px;line-height:1.6;white-space:normal}
+.pf-nums{display:flex;flex-wrap:wrap;margin:20px 4px 0;padding:0}
+.pf-nums>div{padding:0 22px;border-left:1px solid var(--line)}.pf-nums>div:first-child{padding-left:0;border-left:0}
+.pf-nums dt{font-size:.75rem;color:var(--muted);letter-spacing:.04em}
+.pf-nums dd{margin:0;font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.pf-h{margin:0 0 10px;font-family:var(--font-body)!important;font-size:.8rem!important;font-weight:600;color:var(--muted);letter-spacing:.04em;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.pf-fav{margin:30px 4px 0}
+.pf-fav-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,180px));gap:18px}
+.pf-fo{display:flex;flex-direction:column;gap:3px;color:var(--ink);text-decoration:none;min-width:0}
+.pf-fo-pic{display:block;aspect-ratio:1;border-radius:4px;overflow:hidden;background:var(--surface);margin-bottom:6px}
+.pf-fo-pic .logo{width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important}
+.pf-fo:hover .pf-fo-pic{outline:2px solid var(--t1);outline-offset:2px}
+.pf-fo b{font-weight:650}.pf-fo small{color:var(--muted);font-size:.8rem}
+.pf-note{color:var(--muted);font-style:italic;font-size:.85rem;margin:2px 0 0}
+.pf-tabs{display:flex;gap:4px;margin:32px 0 18px;border-bottom:1px solid var(--line);overflow-x:auto}
+.pf-tabs button{font:inherit;font-weight:600;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:10px 14px;cursor:pointer;white-space:nowrap;margin-bottom:-1px}
+.pf-tabs button span{font-weight:400;color:var(--muted);font-size:.85rem}
+.pf-tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--t1)}
+.pf-tools{margin:0 0 14px}
+.pf-orgs{list-style:none;margin:0;padding:0}
+.pf-orgs li{padding:10px 0;border-bottom:1px solid var(--line-soft)}
+.pf-orgs li>a{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none}
+.pf-orgs .logo{width:44px!important;height:44px!important;border-radius:4px!important;object-fit:contain;background:var(--surface);flex:none}
+.pf-orgs li span{display:flex;flex-direction:column}.pf-orgs small{color:var(--muted);font-size:.82rem}
+.pf-orgs .pf-note{margin:4px 0 0 56px}
+.pf-pane .block{margin-top:0!important}
+@media (max-width:640px){.pf-cover{height:140px}.pf-head{margin-top:-46px;gap:12px}.pf-av{width:96px;height:96px;border-width:4px}.pf-id h1{font-size:1.5rem!important}.pf-nums>div{padding:0 12px}.pf-nums dd{font-size:1.2rem}}
+/* Parcours : cartes sans cadre coloré ni lueur, awards en texte */
+.pf .pc{transform:none!important}
+.pf .pc-art{border-radius:4px!important;box-shadow:none!important;border:1px solid var(--line)}
+.pf .pc.season-winner .pc-art,.pf .pc.m1 .pc-art{border:2px solid var(--gold)}
+.pf .pc-aw{display:block!important;margin:2px 0 0;font-size:.8rem;color:var(--gold);line-height:1.4}
+.pf .pc-aw span{display:inline!important;background:none!important;border:0!important;padding:0!important;font-size:.8rem!important;font-weight:500!important;border-radius:0!important}
+.pf .pc-aw span+span::before{content:" · ";color:var(--muted)}
+.pf .pc-grid{gap:24px 18px}
