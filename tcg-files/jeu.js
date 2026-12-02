@@ -371,7 +371,8 @@ async function reveal(ov, cards, kind) {
     if (i >= cards.length) finish(); });
   // Glisser la carte de gauche à droite
   let sx = null, dx = 0, moved = false;
-  stack.addEventListener("pointerdown", e => { if (busy || done) return; sx = e.clientX; dx = 0; moved = false; const el = els[i]; if (el) el.style.transition = "none"; try { stack.setPointerCapture(e.pointerId); } catch (_) {} });
+  stack.addEventListener("dragstart", e => e.preventDefault());
+  stack.addEventListener("pointerdown", e => { if (busy || done) return; e.preventDefault(); sx = e.clientX; dx = 0; moved = false; const el = els[i]; if (el) el.style.transition = "none"; try { stack.setPointerCapture(e.pointerId); } catch (_) {} });
   stack.addEventListener("pointermove", e => { if (sx == null) return; dx = e.clientX - sx; if (Math.abs(dx) > 6) moved = true; const el = els[i]; if (el && moved) el.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; });
   const up = () => { if (sx == null) return; const el = els[i]; sx = null; if (!el) return;
     if (moved && Math.abs(dx) > 70) { if (flipped) next(Math.sign(dx)); else { el.style.transition = ""; el.style.transform = ""; flip(); } }

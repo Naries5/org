@@ -686,3 +686,7 @@ h1,h2,h3{font-weight:700;letter-spacing:.005em}
 .hud .wiki:hover{filter:brightness(1.06)}
 .hud .wiki:active{transform:translateY(2px);box-shadow:0 1px 0 #000}
 @media (max-width:520px){.hud{gap:8px;padding:0 10px}.hud .wiki{padding:0 10px;font-size:.92rem}.hud .me b{max-width:22vw}.chip{padding:0 9px 0 6px}}
+
+/* Pendant l'ouverture, on fait glisser la carte, pas l'image qu'elle contient */
+.open img,.open svg{-webkit-user-drag:none;user-drag:none;pointer-events:none;user-select:none;-webkit-user-select:none}
+.open .stack,.open .stack *{-webkit-touch-callout:none}
