@@ -1455,3 +1455,4 @@ html[data-vt="back"]::view-transition-new(root){animation:vt-in-l .42s var(--eas
 .pc-grid.arranging a.pc{pointer-events:none}
 .pc-ctl{display:flex;flex-direction:column;gap:6px}.pc-mv{display:flex;gap:6px}.pc-mv .btn{flex:1}
 .pc-ctl textarea{width:100%;box-sizing:border-box;font:inherit;font-size:.9rem;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical;cursor:text}
+.pc-grid.arranging>.pc-w .pc-ctl{margin-top:auto}
