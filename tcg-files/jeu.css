@@ -637,3 +637,10 @@ h1,h2,h3{font-weight:700;letter-spacing:.005em}
 @keyframes bglow{50%{box-shadow:0 4px 0 rgba(0,0,0,.55),inset 0 0 0 6px #0c2416,inset 0 0 0 8px var(--rg),0 0 0 3px var(--rg),0 0 46px 10px color-mix(in srgb,var(--rg) var(--ga),transparent)}}
 .prog .pc{font-family:var(--disp);font-size:1.2rem;color:var(--sand);text-shadow:0 2px 0 #000}
 .pack .badge{font-size:.95rem}
+
+/* Encyclopédie : les cartes pas encore obtenues restent en couleur, juste un peu plus discrètes */
+.cell.notyet .card{filter:saturate(.75) brightness(.85)}
+.cell.notyet:hover .card{filter:none}
+.tiles{grid-template-columns:repeat(4,1fr)}
+@media (max-width:520px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.seg>a.btn{text-decoration:none}

@@ -184,9 +184,9 @@ document.addEventListener("pointermove", e => {
 /* ---------- Navigation ---------- */
 const page = () => (location.hash.slice(1).split("/")[0] || "camp");
 const V = () => $("#view");
-const PAGES = { camp: renderCamp, collection: renderCollection, albums: renderAlbums, album: renderAlbum, echanges: renderTrades, marche: renderMarket,
+const PAGES = { camp: renderCamp, collection: renderCollection, encyclopedie: renderCollection, albums: renderAlbums, album: renderAlbum, echanges: renderTrades, marche: renderMarket,
   missions: renderMissions, succes: renderAch, classement: renderBoard, profil: renderProfile, joueur: renderProfile, admin: renderAdmin, boutique: renderShop };
-const TABOF = { album: "albums", missions: "camp", succes: "camp", classement: "camp", profil: "camp", joueur: "camp", boutique: "camp" };
+const TABOF = { encyclopedie: "collection", album: "albums", missions: "camp", succes: "camp", classement: "camp", profil: "camp", joueur: "camp", boutique: "camp" };
 async function route() {
   if (!ST) return;
   closeModal();
@@ -225,6 +225,7 @@ async function renderCamp(soft) {
         <a class="tile" href="#missions"><i class="ic ic-target"></i>Missions<small>${misDone}/3 aujourd'hui</small></a>
         <a class="tile" href="#succes"><i class="ic ic-trophy"></i>Succès<small>${d.nach} débloqués</small></a>
         <a class="tile" href="#classement"><i class="ic ic-podium"></i>Classement<small>${plural(d.uniq, "carte")}</small></a>
+        <a class="tile" href="#encyclopedie"><i class="ic ic-book"></i>Encyclopédie<small>${nf(CARDS.length)} cartes</small></a>
       </nav>
       <section class="panel"><div class="row"><h2 class="grow">Boutique</h2>${coinHTML(d.coins)}</div>
         <div class="shop">${["mini", "prestige"].map(k => `<div class="offer">${packHTML(k, { cls: "small" })}<div class="txt"><b>${PACKS[k].n}</b><small>${PACKS[k].s}</small></div>
@@ -427,7 +428,7 @@ async function uploadArt(file, k) {
   const { error } = await SB.storage.from("images").upload(path, blob, { contentType: "image/webp", upsert: false }); if (error) throw new Error(error.message);
   return SB.storage.from("images").getPublicUrl(path).data.publicUrl;
 }
-function refreshUnder() { const p = page(); if (p === "collection") renderCollection(true); else if (p === "album") renderAlbum(); else if (p === "camp") renderCamp(true); }
+function refreshUnder() { const p = page(); if (p === "collection" || p === "encyclopedie") renderCollection(true); else if (p === "album") renderAlbum(); else if (p === "camp") renderCamp(true); }
 
 /* ---------- Collection ---------- */
 const CF = { q: "", t: "", r: "", own: "", n: 60 };
@@ -436,7 +437,10 @@ async function renderCollection(soft) {
   const total = CARDS.length, have = Object.keys(OWN).filter(k => BY[k]).length;
   const dupes = Object.entries(OWN).filter(([k, n]) => n > 1 && BY[k]).reduce((a, [, n]) => a + n - 1, 0);
   const keep = $(".filters") && soft ? [document.activeElement && document.activeElement.id, $("#cf-q") && $("#cf-q").selectionStart] : null;
-  V().innerHTML = `<div class="ptitle"><h1>Mes cartes</h1></div>
+  const enc = page() === "encyclopedie";
+  V().innerHTML = `<div class="ptitle"><h1>${enc ? "Encyclopédie" : "Mes cartes"}</h1></div>
+    <div class="seg" style="margin-top:-4px"><a class="btn ${enc ? "wood" : ""} sm" href="#collection">Ma collection</a><a class="btn ${enc ? "" : "wood"} sm" href="#encyclopedie"><i class="ic ic-book"></i>Encyclopédie</a></div>
+    ${enc ? `<p class="muted" style="margin-top:-4px">Toutes les cartes du jeu, même celles que tu n'as pas encore. Touche une carte pour voir ses détails.</p>` : ""}
     <div class="stat"><span><b>${nf(have)}</b> / ${nf(total)} cartes</span><span><b>${nf(dupes)}</b> doublons</span>${LAD.map(r => { const t = CARDS.filter(c => c.r === r), h = t.filter(c => OWN[c.k]).length; return t.length ? `<span class="rs">${gem(r)} ${nf(h)}/${nf(t.length)}</span>` : ""; }).join("")}</div>
     <div class="filters">
       <div class="seg" id="cf-own">${[["", "Toutes"], ["have", "Possédées"], ["miss", "Manquantes"], ["dup", "Doublons"], ["fav", "Favoris"], ["wish", "Recherchées"]].map(([v, l]) => `<button data-v="${v}" class="${CF.own === v ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -450,12 +454,12 @@ async function renderCollection(soft) {
     const q = norm(CF.q).trim(), list = CARDS.filter(c => (!CF.t || c.t === CF.t) && (!CF.r || c.r === CF.r) && (!q || c.s.includes(q))
       && (CF.own === "" || (CF.own === "have" ? OWN[c.k] : CF.own === "miss" ? !OWN[c.k] : CF.own === "dup" ? OWN[c.k] > 1 : CF.own === "fav" ? ST.fav.includes(c.k) : ST.wish.includes(c.k))));
     const g = $("#cf-grid");
-    g.innerHTML = list.length ? list.slice(0, CF.n).map(c => `<div class="cell" data-k="${esc(c.k)}">${cardHTML(c, { miss: !OWN[c.k] })}${OWN[c.k] > 1 ? `<span class="cnt">×${OWN[c.k]}</span>` : ""}${ST.fav.includes(c.k) ? `<i class="ic ic-heart fav"></i>` : ""}</div>`).join("")
+    g.innerHTML = list.length ? list.slice(0, CF.n).map(c => `<div class="cell${enc && !OWN[c.k] ? " notyet" : ""}" data-k="${esc(c.k)}">${cardHTML(c, { miss: !enc && !OWN[c.k] })}${OWN[c.k] > 1 ? `<span class="cnt">×${OWN[c.k]}</span>` : enc && OWN[c.k] ? `<span class="cnt">✓</span>` : ""}${ST.fav.includes(c.k) ? `<i class="ic ic-heart fav"></i>` : ""}</div>`).join("")
       : `<div class="empty" style="grid-column:1/-1"><b>Aucune carte</b>${CF.own === "have" && !have ? "Ouvre ton premier booster au camp !" : "Essaie d'autres filtres."}</div>`;
     $("#cf-more").hidden = list.length <= CF.n;
   };
   draw();
-  $("#cf-grid").onclick = e => { const c = e.target.closest(".cell"); if (c) openCard(c.dataset.k); };
+  $("#cf-grid").onclick = e => { const c = e.target.closest(".cell"); if (c) openCard(c.dataset.k, enc ? { other: true } : {}); };
   $("#cf-more").onclick = () => { CF.n += 90; draw(); };
   let t; $("#cf-q").oninput = e => { clearTimeout(t); t = setTimeout(() => { CF.q = e.target.value; CF.n = 60; draw(); }, 160); };
   $("#cf-t").onchange = e => { CF.t = e.target.value; CF.n = 60; draw(); };
