@@ -48,6 +48,9 @@ create table if not exists public.tcg2_cards (
 );
 -- removed : carte retirée À LA MAIN par un admin (rien n'est retiré automatiquement).
 alter table public.tcg2_cards add column if not exists removed boolean not null default false;
+-- art : image de la carte choisie par un admin (art_fixed : choisie à la main dans le nouveau jeu, jamais écrasée par une mise à jour).
+alter table public.tcg2_cards add column if not exists art text;
+alter table public.tcg2_cards add column if not exists art_fixed boolean not null default false;
 create index if not exists tcg2_cards_draw on public.tcg2_cards (r) where active;
 create index if not exists tcg2_cards_pl on public.tcg2_cards (player_id);
 create index if not exists tcg2_cards_se on public.tcg2_cards (season_id);
@@ -98,6 +101,9 @@ create table if not exists public.tcg2_players (
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+
+-- force_r : rareté garantie au prochain booster (outil de test des admins).
+alter table public.tcg2_players add column if not exists force_r text;
 
 create table if not exists public.tcg2_owned (
   user_id uuid not null references public.tcg2_players(user_id) on delete cascade,
@@ -452,6 +458,11 @@ begin
     key := tcg2x.pick(tcg2x.roll(s));
     if key is not null then keys := keys || key; end if;
   end loop;
+  -- Outil de test des admins : rareté garantie sur la dernière carte de ce booster.
+  if p.force_r is not null then
+    if public.is_admin() then key := tcg2x.pick(p.force_r); if key is not null then keys[array_length(keys, 1)] := key; end if; end if;
+    update tcg2_players set force_r = null where user_id = p.user_id;
+  end if;
   select coalesce(max(tcg2x.ri(r)), 0), count(*) filter (where tcg2x.ri(r) >= 3) into hi, epics from tcg2_cards where k = any(keys);
   if kind <> 'sceau' then
     -- Garantie épique : après 9 boosters sans épique ou mieux, le suivant (réserve) a une épique minimum.
@@ -792,13 +803,14 @@ create or replace function public.tcg2_admin_cards(rows jsonb, sync text) return
 declare n int;
 begin
   perform tcg2x.admin();
-  insert into tcg2_cards (k, r, r_auto, t, player_id, org_id, season_id, no, d, active, sync, updated_at)
-  select x->>'k', x->>'r', x->>'r', x->>'t', x->>'pl', x->>'og', x->>'se', x->>'no', coalesce(x->'d', '{}'), true, sync, now()
+  insert into tcg2_cards (k, r, r_auto, t, player_id, org_id, season_id, no, d, art, active, sync, updated_at)
+  select x->>'k', x->>'r', x->>'r', x->>'t', x->>'pl', x->>'og', x->>'se', x->>'no', coalesce(x->'d', '{}'), nullif(x->>'art', ''), true, sync, now()
   from jsonb_array_elements(rows) x
   on conflict (k) do update set
     r = case when tcg2_cards.r_fixed then tcg2_cards.r else excluded.r end,
     r_auto = excluded.r_auto, t = excluded.t, player_id = excluded.player_id, org_id = excluded.org_id, season_id = excluded.season_id,
     no = excluded.no, d = excluded.d, sync = excluded.sync, updated_at = now(),
+    art = case when tcg2_cards.art_fixed then tcg2_cards.art else excluded.art end,
     active = not tcg2_cards.removed;
   get diagnostics n = row_count;
   return n;
@@ -857,6 +869,25 @@ create or replace function public.tcg2_admin_open(on_off boolean) returns void l
 begin
   perform tcg2x.admin();
   update tcg2_config set open = on_off, launch_at = case when on_off and launch_at is null then now() else launch_at end, updated_at = now() where id = 1;
+end $$;
+
+-- Pour tester : garantit une rareté (C, PC, R, E, L, M, S) sur la dernière carte de mon prochain booster. null = annuler.
+create or replace function public.tcg2_admin_force(rarity text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p tcg2_players;
+begin
+  perform tcg2x.admin(); p := tcg2x.me();
+  if rarity is not null and rarity not in ('C','PC','R','E','L','M','S') then raise exception 'Rareté inconnue.'; end if;
+  update tcg2_players set force_r = rarity where user_id = p.user_id;
+  return jsonb_build_object('state', tcg2x.state(p.user_id), 'events', '[]'::jsonb);
+end $$;
+
+-- Changer l'image d'une carte (lien https), ou remettre l'image d'origine (null).
+create or replace function public.tcg2_admin_art(key text, url text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform tcg2x.admin();
+  if url is not null and url !~ '^https://' then raise exception 'Le lien doit commencer par https://'; end if;
+  update tcg2_cards set art = url, art_fixed = url is not null, updated_at = now() where k = key;
+  update tcg2_config set cat = split_part(coalesce(cat, ''), '~', 1) || '~' || extract(epoch from now())::bigint, updated_at = now() where id = 1;
 end $$;
 
 -- Pour tester : remplit ma réserve, 1 000 coquillages, 2 boosters dorés, 1 Sceau.

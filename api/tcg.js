@@ -115,7 +115,7 @@ const loader = (now) => `<!DOCTYPE html><html lang="fr"><head><meta charset="utf
 // Catalogue du nouveau jeu (table tcg2_cards), mis en cache par Vercel. ?v= change à chaque mise à jour du catalogue.
 async function catalogue() {
   const H = { apikey: KEY, Authorization: "Bearer " + KEY };
-  const q = "tcg2_cards?select=k,r,t,player_id,org_id,season_id,no,d&active=eq.true&order=k";
+  const q = "tcg2_cards?select=k,r,t,player_id,org_id,season_id,no,d,art&active=eq.true&order=k";
   const first = await fetch(SB + "/rest/v1/" + q + "&offset=0&limit=1000", { headers: { ...H, Prefer: "count=exact" } });
   if (!first.ok) throw new Error("supabase " + first.status);
   const total = parseInt(String(first.headers.get("content-range") || "").split("/")[1], 10) || 0;
@@ -124,7 +124,7 @@ async function catalogue() {
   const rest = await Promise.all(offs.map(o => fetch(SB + "/rest/v1/" + q + "&offset=" + o + "&limit=1000", { headers: H }).then(r => { if (!r.ok) throw new Error("supabase " + r.status); return r.json(); })));
   pages.push(...rest);
   const cards = [];
-  pages.forEach(p => p.forEach(c => cards.push([c.k, c.r, c.t, c.player_id, c.org_id, c.season_id, c.no, c.d])));
+  pages.forEach(p => p.forEach(c => cards.push([c.k, c.r, c.t, c.player_id, c.org_id, c.season_id, c.no, c.d, c.art])));
   return { n: cards.length, cards };
 }
 

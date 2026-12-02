@@ -110,7 +110,7 @@ async function loadCatalogue() {
   const r = await fetch("/api/tcg?f=cat&v=" + encodeURIComponent(cfg.cat || "0"));
   if (!r.ok) throw new Error("Le catalogue n'a pas pu être chargé.");
   const j = await r.json();
-  CARDS = j.cards.map(([k, r, t, pl, og, se, no, d]) => ({ k, r, t, pl, og, se, no, d: d || {} }));
+  CARDS = j.cards.map(([k, r, t, pl, og, se, no, d, art]) => ({ k, r, t, pl, og, se, no, d: d || {}, art: art || "" }));
   const ord = { S: 0, M: 1, L: 2, E: 3, R: 4, PC: 5, C: 6 };
   CARDS.sort((a, b) => (a.r === "S") - (b.r === "S") || String(a.no).localeCompare(String(b.no)) || ord[a.r] - ord[b.r]);
   BY = {}; CARDS.forEach((c, i) => { c.i = i; c.s = norm([c.d.n, c.d.s, c.d.o, c.d.st, c.d.ty].filter(Boolean).join(" ")); BY[c.k] = c; });
@@ -135,8 +135,9 @@ function albumInfo(kind, id) {
 }
 
 /* ---------- Cartes ---------- */
-function gem(r) { const n = { C: 1, PC: 2, R: 3, E: 4, L: 1, M: 2, S: 3 }[r] || 1, star = RI(r) >= 4;
-  return `<span class="gem${star ? " star" : ""}" title="${RAR[r]}" style="--c:var(--r-${r})">${"<i></i>".repeat(n)}</span>`; }
+// Rareté lisible d'un coup d'œil : 1 à 4 feuilles (commune → épique), puis 1 à 3 fleurs (légendaire → secrète).
+function gem(r) { const n = { C: 1, PC: 2, R: 3, E: 4, L: 1, M: 2, S: 3 }[r] || 1, fl = RI(r) >= 4;
+  return `<span class="gem${fl ? " fl" : ""}${r === "S" ? " sec" : ""}" title="${RAR[r]}" style="--c:var(--r-${r})">${"<i></i>".repeat(n)}</span>`; }
 function pic(a, label, logo) {
   const s = src(a);
   return `<span class="ini" style="--h:${hue(label)}">${esc(ini(label))}</span>` + (s ? `<img src="${esc(s)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : "");
@@ -146,12 +147,13 @@ function specialSvg(x) { return `<svg viewBox="0 0 100 100" aria-hidden="true">$
 function cardHTML(c, o = {}) {
   if (!c) return "";
   const d = c.d || {}; let art = "", ty = TYPES[c.t], st = "", extra = "", logo = false, bg = "";
-  if (c.t === "J") { art = pic(d.a, d.n); st = [d.w ? plural(d.w, "victoire") : "", plural(d.p, "saison")].filter(Boolean).join(" · "); if (c.r === "S") ty = "Joueur · Secrète"; }
-  else if (c.t === "O") { art = pic(d.a, d.n); logo = true; st = plural(d.ns, "saison"); }
-  else if (c.t === "R") { art = pic(d.a, d.o || d.n); logo = true; ty = d.n !== d.s ? "Saison · " + d.s : "Saison · " + (d.o || ""); st = d.w && d.w.length ? "Gagnant : " + d.w.join(", ") : d.c ? plural(d.c, "joueur") : ""; }
-  else if (c.t === "P") { art = pic(d.a, d.n); ty = d.s || "Parcours"; st = d.dq ? "Disqualifié" : d.pl ? `${placeTxt(d.pl)} sur ${d.c}` : "Participation";
+  const A = c.art || d.a;
+  if (c.t === "J") { art = pic(A, d.n); st = [d.w ? plural(d.w, "victoire") : "", plural(d.p, "saison")].filter(Boolean).join(" · "); if (c.r === "S") ty = "Joueur · Secrète"; }
+  else if (c.t === "O") { art = pic(A, d.n); logo = !c.art; st = plural(d.ns, "saison"); }
+  else if (c.t === "R") { art = pic(A, d.o || d.n); logo = !c.art; ty = d.n !== d.s ? "Saison · " + d.s : "Saison · " + (d.o || ""); st = d.w && d.w.length ? "Gagnant : " + d.w.join(", ") : d.c ? plural(d.c, "joueur") : ""; }
+  else if (c.t === "P") { art = pic(A, d.n); ty = d.s || "Parcours"; st = d.dq ? "Disqualifié" : d.pl ? `${placeTxt(d.pl)} sur ${d.c}` : "Participation";
     if (d.pl && !d.dq) extra = `<span class="place${d.pl <= 3 ? " p" + d.pl : ""}">${d.pl}</span>`; }
-  else if (c.t === "X") { const x = SPX[c.k.slice(2)]; art = x ? specialSvg(x) : ""; ty = d.ty || "Spéciale"; if (x) bg = ` style="background:radial-gradient(80% 70% at 50% 40%,${x.c[0]},${x.c[1]})"`; extra = o.big ? `<div class="xtxt">${esc(d.txt)}</div>` : ""; st = "Carte spéciale"; }
+  else if (c.t === "X") { const x = SPX[c.k.slice(2)]; art = c.art ? pic(c.art, d.n) : x ? specialSvg(x) : ""; ty = d.ty || "Spéciale"; if (x) bg = ` style="background:radial-gradient(80% 70% at 50% 40%,${x.c[0]},${x.c[1]})"`; extra = o.big ? `<div class="xtxt">${esc(d.txt)}</div>` : ""; st = "Carte spéciale"; }
   const miss = o.miss ? " miss" : "";
   return `<div class="card r-${c.r}${miss}${o.tilt ? " tiltable" : ""}" data-k="${esc(c.k)}"><div class="cin">
     <div class="nm"><b class="${nameCls(d.n || "")}">${esc(d.n || "?")}</b>${gem(c.r)}</div>
@@ -205,6 +207,7 @@ async function renderCamp(soft) {
       <div class="count">${s.n}<small> / ${d.max}</small></div>
       <div class="next" id="st-next">${s.n >= d.max ? "Réserve pleine" : `Prochain booster dans ${mmss(s.next)}`}</div>
       <div class="packs">${packHTML("free", { cls: "main", dis: s.n < 1 })}${extra}</div>
+      ${d.force_r ? `<p class="small"><span class="tag">Test admin : prochain booster avec une carte ${RAR[d.force_r].toLowerCase()}</span></p>` : ""}
       ${CARDS.length ? "" : `<p class="small">Le catalogue est vide.${d.admin ? ` Va dans <a href="#admin">Admin</a> pour le générer depuis le wiki.` : ""}</p>`}
       <div class="go">${s.n > 0 ? `<button class="btn" data-pack="free">Ouvrir un booster</button>` : `<button class="btn wood" disabled>Reviens dans ${mmss(s.next)}</button>`}</div>
     </section>
@@ -246,26 +249,55 @@ async function loadDrops() {
 /* ---------- Ouverture d'un booster ---------- */
 async function openPack(kind) {
   if (BUSY) return; BUSY = true; HOLD = true;
-  const ov = $("#open"); ov.hidden = false; document.body.style.overflow = "hidden";
+  const ov = $("#open"); ov.hidden = false; ov.className = "open"; document.body.style.overflow = "hidden";
   const call = rpc("tcg2_open", { kind }).then(r => ({ r }), e => ({ e }));
-  ov.innerHTML = `<i class="flash"></i><i class="glow"></i>${packHTML(kind, { cls: "shake" })}<p class="hint">Touche le booster pour l'ouvrir</p>`;
+  ov.innerHTML = `<i class="aura"></i><i class="glow"></i><i class="flash"></i><div class="vine-drop"></div>${packHTML(kind, { cls: "hang" })}<p class="hint">Touche le booster pour le cueillir</p>`;
   SFX.rumble();
-  await new Promise(res => { ov.querySelector(".pack").onclick = res; setTimeout(res, reduced() ? 0 : 6000); });
-  const pk = ov.querySelector(".pack"); pk.onclick = null; pk.classList.remove("shake"); pk.classList.add("tear"); SFX.tear();
-  ov.querySelector(".hint").remove();
-  const [{ r, e }] = await Promise.all([call, wait(reduced() ? 0 : 520)]);
+  await new Promise(res => { ov.querySelector(".pack").onclick = res; setTimeout(res, reduced() ? 0 : 8000); });
+  const pk = ov.querySelector(".pack"); pk.onclick = null; pk.classList.remove("hang"); pk.classList.add("held");
+  const hint = ov.querySelector(".hint"); hint.textContent = "";
+  const { r, e } = await call;
   if (e) { closeOpen(); toast(e.message, "err"); return; }
   apply(r, true); const evs = r.events || [];
   const cards = r.cards.map(x => ({ c: BY[x.k] || { k: x.k, r: "C", t: "J", d: { n: "Carte" } }, isNew: x.new }));
   cards.forEach(x => { OWN[x.c.k] = (OWN[x.c.k] || 0) + 1; }); GROUPS = null;
-  const fl = ov.querySelector(".flash"); fl.classList.add("go");
+  const top = cards.reduce((m, x) => RI(x.c.r) > RI(m) ? x.c.r : m, "C");
+  await escalate(ov, pk, top);
+  pk.classList.add("tear"); SFX.tear();
+  const fl = ov.querySelector(".flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
+  await wait(reduced() ? 0 : 520);
   await reveal(ov, cards, kind);
   events(evs);
+}
+// Comme dans Rocket League : le booster brille de la couleur de la rareté la plus basse, puis clignote de palier en palier
+// jusqu'à la rareté la plus rare qu'il contient. Une carte secrète déclenche une séquence à part.
+async function escalate(ov, pk, top) {
+  if (reduced()) { ov.style.setProperty("--aura", `var(--r-${top})`); return; }
+  const last = top === "S" ? RI("M") : RI(top), set = r => { ov.style.setProperty("--aura", `var(--r-${r})`); ov.dataset.lv = RI(r); };
+  set("C"); ov.classList.add("lit"); SFX.step(0); await wait(900);
+  for (let i = 1; i <= last; i++) {
+    const prev = LAD[i - 1], next = LAD[i];
+    // clignotement entre l'ancienne et la nouvelle couleur, de plus en plus vite
+    for (let f = 0; f < 3; f++) { set(next); await wait(70); set(prev); await wait(70); }
+    set(next); SFX.step(i);
+    pk.classList.remove("bump"); void pk.offsetWidth; pk.classList.add("bump");
+    ov.classList.remove("quake"); if (i >= 4) { void ov.offsetWidth; ov.classList.add("quake"); }
+    await wait(Math.max(420, 900 - i * 90));
+  }
+  if (top === "S") {
+    // Séquence secrète : tout s'éteint… puis l'arc-en-ciel.
+    ov.classList.add("blackout"); SFX.hush(); await wait(1100);
+    ov.classList.remove("blackout"); ov.classList.add("secret"); ov.dataset.lv = 6; SFX.secret();
+    const w = document.createElement("div"); w.className = "secret-word"; w.innerHTML = "<span>C</span><span>A</span><span>R</span><span>T</span><span>E</span> <span>S</span><span>E</span><span>C</span><span>R</span><span>È</span><span>T</span><span>E</span>";
+    ov.appendChild(w); petals(ov, "S", 90); await wait(2600); w.remove();
+  } else if (RI(top) >= 3) { petals(ov, top, RI(top) >= 5 ? 50 : RI(top) >= 4 ? 30 : 14); await wait(650); }
+  else await wait(300);
 }
 async function reveal(ov, cards, kind) {
   // Les cartes sont posées face cachée ; on les retourne une à une, la plus rare en dernier.
   cards.sort((a, b) => RI(a.c.r) - RI(b.c.r));
-  ov.innerHTML = `<i class="flash"></i><i class="glow"></i><div class="prog">${cards.map(() => "<i></i>").join("")}</div><div class="rword"></div>
+  ov.classList.remove("lit", "secret", "quake"); ov.dataset.lv = "";
+  ov.innerHTML = `<i class="aura"></i><i class="flash"></i><i class="glow"></i><div class="prog">${cards.map(() => "<i></i>").join("")}</div><div class="rword"></div>
     <div class="stack">${cards.map((x, i) => `<div class="s" style="z-index:${50 - i}"><div class="flip">${BACK}<div class="face">${cardHTML(x.c, { tilt: true })}${x.isNew ? `<span class="new">Nouvelle</span>` : ""}</div></div></div>`).join("")}</div>
     <button class="btn wood sm skip" type="button">Tout voir</button><p class="hint">Touche pour retourner</p>`;
   const els = $$(".stack .s", ov), prog = $$(".prog i", ov), word = $(".rword", ov), glow = $(".glow", ov), hint = $(".hint", ov);
@@ -279,6 +311,7 @@ async function reveal(ov, cards, kind) {
       flipped = true; el.querySelector(".flip").classList.add("on"); prog[i].classList.add("on"); SFX.flip();
       const lv = RI(x.c.r); setTimeout(() => SFX.reveal(x.c.r), 120);
       word.classList.remove("go"); glow.classList.remove("go");
+      ov.style.setProperty("--aura", `var(--r-${x.c.r})`); ov.classList.toggle("lit", lv >= 2); ov.classList.toggle("secret", x.c.r === "S");
       if (lv >= 3) { ov.style.setProperty("--rc", `var(--r-${x.c.r})`); word.textContent = RAR[x.c.r].toUpperCase(); void word.offsetWidth; word.classList.add("go"); glow.classList.add("go"); }
       if (lv >= 3 && !reduced()) petals(ov, x.c.r, lv >= 5 ? 46 : lv >= 4 ? 30 : 16);
       if (lv >= 4) { const f = $(".flash", ov); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); ov.classList.remove("quake"); void ov.offsetWidth; ov.classList.add("quake"); }
@@ -293,11 +326,11 @@ async function reveal(ov, cards, kind) {
 }
 function petals(ov, r, n) {
   const p = document.createElement("div"); p.className = "petals";
-  p.innerHTML = Array.from({ length: n }, () => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--dx:${(Math.random() * 200 - 100).toFixed(0)}px;--t:${(2.4 + Math.random() * 2.4).toFixed(2)}s;--d:${(Math.random() * .8).toFixed(2)}s;--pc:${Math.random() < .5 ? `var(--r-${r})` : "var(--petal)"}"></i>`).join("");
+  p.innerHTML = Array.from({ length: n }, () => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--dx:${(Math.random() * 200 - 100).toFixed(0)}px;--t:${(2.4 + Math.random() * 2.4).toFixed(2)}s;--d:${(Math.random() * .8).toFixed(2)}s;--pc:${r === "S" ? `hsl(${Math.floor(Math.random() * 360)} 95% 70%)` : Math.random() < .5 ? `var(--r-${r})` : "var(--petal)"}"></i>`).join("");
   ov.appendChild(p); setTimeout(() => p.remove(), 6000);
 }
 function recap(ov, cards, kind) {
-  ov.onclick = null; ov.classList.remove("quake");
+  ov.onclick = null; ov.classList.remove("quake", "lit", "secret");
   const s = stock(), again = kind === "free" ? s.n > 0 : kind === "gold" ? ST.gold > 0 : kind === "sceau" ? ST.sceau > 0 : ST.coins >= PACKS[kind].p;
   const nw = cards.filter(x => x.isNew).length;
   ov.innerHTML = `<div class="recap"><h2>${nw ? plural(nw, "nouvelle carte", "nouvelles cartes") + " !" : "Que des doublons…"}</h2>
@@ -308,7 +341,7 @@ function recap(ov, cards, kind) {
   const re = $("#re"); if (re) re.onclick = () => { closeOpen(true); openPack(kind); };
 }
 function closeOpen(chain) {
-  const ov = $("#open"); ov.hidden = true; ov.innerHTML = ""; ov.onclick = null; document.body.style.overflow = ""; BUSY = false;
+  const ov = $("#open"); ov.hidden = true; ov.className = "open"; ov.dataset.lv = ""; ov.innerHTML = ""; ov.onclick = null; document.body.style.overflow = ""; BUSY = false;
   if (!chain) { flushToasts(); if (page() === "camp") renderCamp(true); else if (page() === "collection") renderCollection(true); }
 }
 
@@ -351,7 +384,9 @@ function openCard(k, ctx = {}) {
       ${n > 1 ? `<button class="btn green sm" id="rc1"><i class="ic ic-recycle"></i>Recycler 1 doublon (+${RECYCLE[c.r]})</button>` : ""}
       ${n > 2 ? `<button class="btn green sm" id="rcall">Recycler ${n - 1} doublons (+${nf((n - 1) * RECYCLE[c.r])})</button>` : ""}
       <button class="btn blue sm" id="sell"><i class="ic ic-stall"></i>Vendre au marché</button></div>` : ""}
-    ${ST.admin ? `<div class="acts"><label class="row small"><span class="muted">Rareté (admin)</span><select class="in" id="adm-r" style="width:auto;min-height:34px">${["", ...LAD].map(r => `<option value="${r}" ${r === "" ? "" : r === c.r ? "selected" : ""}>${r ? RAR[r] : "Automatique"}</option>`).join("")}</select></label>
+    ${ST.admin ? `<div class="admbox"><b>Admin</b>
+      <label class="row small"><span>Rareté</span><select class="in" id="adm-r" style="width:auto;min-height:34px">${["", ...LAD].map(r => `<option value="${r}" ${r === "" ? "" : r === c.r ? "selected" : ""}>${r ? RAR[r] : "Automatique (calculée)"}</option>`).join("")}</select></label>
+      <div class="row small"><span>Image</span><label class="btn wood xs">Envoyer une image<input type="file" accept="image/*" id="adm-file" hidden></label><button class="btn wood xs" id="adm-url">Coller un lien</button>${c.art ? `<button class="btn wood xs" id="adm-orig">Image d'origine</button>` : ""}</div>
       <button class="btn red xs" id="adm-rm">Retirer du jeu</button></div>` : ""}
   </div></div>`);
   $$("[data-t]", box).forEach(b => b.onclick = async () => {
@@ -365,7 +400,22 @@ function openCard(k, ctx = {}) {
   if ($("#sell")) $("#sell").onclick = () => sellForm(k);
   const rmb = $("#adm-rm"); if (rmb) rmb.onclick = async () => { if (!confirm(`Retirer « ${d.n} » du TCG ? Les joueurs qui l'ont sont remboursés.`)) return;
     if (await act("tcg2_admin_remove", { key: k, refuse: true })) { toast("Carte retirée du jeu."); closeModal(); await loadAll(); route(); } };
-  const ar = $("#adm-r"); if (ar) ar.onchange = async () => { if (await act("tcg2_admin_rarity", { key: k, rarity: ar.value || null })) toast("Rareté enregistrée. Elle s'appliquera au prochain chargement du catalogue."); };
+  const ar = $("#adm-r"); if (ar) ar.onchange = async () => { if (await act("tcg2_admin_rarity", { key: k, rarity: ar.value || null })) { await loadCatalogue(); toast("Rareté changée."); openCard(k, ctx); refreshUnder(); } };
+  const setArt = async url => { if (await act("tcg2_admin_art", { key: k, url })) { await loadCatalogue(); toast(url ? "Image changée." : "Image d'origine remise."); openCard(k, ctx); refreshUnder(); } };
+  if ($("#adm-url")) $("#adm-url").onclick = () => { const v = prompt("Lien de l'image (https://…)"); if (v) setArt(v.trim()); };
+  if ($("#adm-orig")) $("#adm-orig").onclick = () => setArt(null);
+  if ($("#adm-file")) $("#adm-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; toast("Envoi de l'image…");
+    try { setArt(await uploadArt(f, k)); } catch (err) { toast("L'image n'a pas pu être envoyée : " + err.message, "err"); } };
+}
+// Image redimensionnée (700 px, WebP) puis envoyée dans le stockage du site, dans le dossier de l'admin.
+async function uploadArt(file, k) {
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("image illisible")); i.src = URL.createObjectURL(file); });
+  const s = Math.min(1, 700 / Math.max(img.width, img.height)), cv = document.createElement("canvas"); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+  cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  const blob = await new Promise(ok => cv.toBlob(ok, "image/webp", .86));
+  const path = `${UID}/tcg-${k.replace(/[^a-zA-Z0-9]+/g, "-")}-${Date.now().toString(36)}.webp`;
+  const { error } = await SB.storage.from("images").upload(path, blob, { contentType: "image/webp", upsert: false }); if (error) throw new Error(error.message);
+  return SB.storage.from("images").getPublicUrl(path).data.publicUrl;
 }
 function refreshUnder() { const p = page(); if (p === "collection") renderCollection(true); else if (p === "album") renderAlbum(); else if (p === "camp") renderCamp(true); }
 
@@ -432,10 +482,12 @@ async function renderAlbums() {
     <input class="in" id="al-q" placeholder="Chercher un album" value="${esc(AQ)}" style="margin-bottom:14px">
     <div class="albums" id="al-list"></div><div class="more"><button class="btn wood" id="al-more" hidden>Voir plus</button></div>`;
   let n = 60; const draw = () => {
-    $("#al-list").innerHTML = l.slice(0, n).map(a => { const claim = a.full && a.reward && !a.claimed;
-      return `<button class="alb${a.full ? " full" : ""}${claim ? " claim" : ""}" data-id="${esc(a.id)}"><span class="logo">${a.logo ? `<img src="${esc(src(a.logo))}" alt="" loading="lazy" onerror="this.remove()">` : ""}${esc(ini(a.title))}</span>
-      <span class="txt"><b>${esc(a.title)}</b><small class="muted">${a.have} / ${a.tot}${claim ? " · récompense à récupérer !" : a.reward && !a.claimed ? ` · ${nf(a.reward)} coquillages` : a.claimed ? " · récompense récupérée" : ""}</small>
-      <span class="bar${a.full ? " ok" : ""}"><i style="width:${(a.have / a.tot * 100).toFixed(1)}%"></i></span></span></button>`; }).join("") || `<div class="empty"><b>Aucun album</b></div>`;
+    $("#al-list").innerHTML = l.slice(0, n).map(a => { const claim = a.full && a.reward && !a.claimed, pct = a.have / a.tot * 100;
+      return `<button class="alb${a.full ? " full" : ""}${claim ? " claim" : ""}${AK !== "pl" ? " lg" : ""}" data-id="${esc(a.id)}">
+        <span class="sq" style="--h:${hue(a.title)}"><span class="ini">${esc(ini(a.title))}</span>${a.logo ? `<img src="${esc(src(a.logo))}" alt="" loading="lazy" onerror="this.remove()">` : ""}${a.full ? `<span class="done">${claim ? "À cueillir !" : "Complet"}</span>` : ""}</span>
+        <b>${esc(a.title)}</b><small>${a.have} / ${a.tot} cartes</small>
+        <span class="bar${a.full ? " ok" : ""}"><i style="width:${pct.toFixed(1)}%"></i></span>
+        ${a.reward ? `<small class="rw">${a.claimed ? "Récompense récupérée" : coinHTML(a.reward) + (AK === "og" ? " + un Sceau" : "")}</small>` : ""}</button>`; }).join("") || `<div class="empty"><b>Aucun album</b></div>`;
     $("#al-more").hidden = l.length <= n;
   };
   draw();
@@ -524,28 +576,51 @@ async function renderBoard() {
 }
 
 /* ---------- Profils ---------- */
+// Profil comme sur ORG-Central (bannière, photo, bio de la fiche du wiki), mais avec les chiffres du jeu.
+const PTAB = { t: "vitrine" };
+function bioHTML(t) { return esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener nofollow">$1</a>').replace(/\n/g, "<br>"); }
 async function renderProfile() {
   const id = page() === "joueur" ? location.hash.split("/")[1] : UID, mine = id === UID;
+  V().innerHTML = `<div class="empty">Chargement…</div>`;
   let p = ST, own = OWN;
   if (!mine) {
-    V().innerHTML = `<div class="empty">Chargement…</div>`;
-    const r = await SB.from("tcg2_players").select("user_id,name,avatar,uniq,myth,nalb,nach,opened,show,fortrade,wish").eq("user_id", id).maybeSingle();
+    const r = await SB.from("tcg2_players").select("user_id,name,avatar,uniq,myth,nalb,nach,opened,show,fortrade,wish,ach,created_at,trades,deals").eq("user_id", id).maybeSingle();
     if (!r.data) { V().innerHTML = `<div class="empty"><b>Joueur introuvable</b></div>`; return; }
     p = r.data; own = await rpc("tcg2_owned_of", { uid: id }) || {};
   }
+  let fiche = null; try { const f = await SB.from("players").select("id,data").eq("data->>ownerUid", id).limit(1).maybeSingle(); fiche = f.data; } catch (e) {}
+  const fd = fiche ? fiche.data || {} : {}, banner = src(fd.banner), avatar = src(fd.avatar) || src(p.avatar);
   const show = (p.show || []).filter(k => BY[k] && own[k]);
   const ft = (p.fortrade || []).filter(k => BY[k] && own[k]), wi = (p.wish || []).filter(k => BY[k] && !own[k]);
-  V().innerHTML = `<div class="prof"><span class="av">${p.avatar ? `<img src="${esc(src(p.avatar))}" alt="" onerror="this.remove()">` : esc(ini(p.name))}</span><div class="grow"><h1>${esc(p.name)}</h1>
-      <div class="muted">${mine ? "Ton profil de collectionneur" : "Collectionneur"}</div></div>
-      ${mine ? "" : `<button class="btn" id="pf-trade"><i class="ic ic-swap"></i>Proposer un échange</button>`}</div>
-    <div class="nums"><div><b>${nf(p.uniq)}</b><span>cartes différentes</span></div><div><b>${nf(p.myth)}</b><span>mythiques</span></div><div><b>${nf(p.nalb)}</b><span>albums complétés</span></div><div><b>${nf(p.nach)}</b><span>succès</span></div><div><b>${nf(p.opened)}</b><span>boosters ouverts</span></div></div>
-    <div class="sp"></div><section class="panel"><h2>Vitrine</h2>
-      <div class="showcase" id="pf-show">${show.map(k => `<div class="cell" data-k="${esc(k)}">${cardHTML(BY[k], { tilt: true })}</div>`).join("")}${mine ? (show.length < 6 ? `<div class="slot">Jusqu'à 6 cartes. Ouvre une carte de ta collection, puis « Mettre en vitrine ».</div>` : "") : show.length ? "" : `<p class="muted">Vitrine vide.</p>`}</div></section>
-    ${!mine ? `<div class="sp"></div><div class="cols"><section class="panel"><h2>Propose à l'échange</h2>${ft.length ? `<div class="mini-cards">${ft.map(k => cardHTML(BY[k])).join("")}</div>` : `<p class="muted">Rien pour l'instant.</p>`}</section>
-      <section class="panel"><h2>Recherche</h2>${wi.length ? `<div class="mini-cards">${wi.map(k => cardHTML(BY[k])).join("")}</div>` : `<p class="muted">Rien pour l'instant.</p>`}</section></div>` : ""}
-    ${mine ? `<div class="sp"></div><section class="panel"><h2>Réglages</h2><div class="acts"><button class="btn wood sm" id="pf-snd"><i class="ic ic-sound"></i>Sons : ${SFX.on ? "activés" : "coupés"}</button>
-      <a class="btn wood sm" href="/">Retour sur ORG-Central</a>${ST.admin ? `<a class="btn wood sm" href="#admin"><i class="ic ic-gear"></i>Admin</a>` : ""}</div></section>` : ""}`;
-  $$("#pf-show .cell, .mini-cards .card", V()).forEach(c => c.onclick = () => openCard(c.dataset.k, { other: !mine }));
+  const best = Object.keys(own).filter(k => BY[k]).sort((x, y) => RI(BY[y].r) - RI(BY[x].r)).slice(0, 12);
+  const achs = ACH.filter(x => p.ach && p.ach[x[0]]);
+  const since = p.created_at ? new Date(p.created_at).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : "";
+  const tabs = [["vitrine", "Vitrine", show.length], ["best", "Plus rares", ""], ["trade", "À l'échange", ft.length], ["wish", "Recherche", wi.length], ["ach", "Succès", achs.length]];
+  if (!tabs.some(t => t[0] === PTAB.t)) PTAB.t = "vitrine";
+  const grid = keys => keys.length ? `<div class="grid">${keys.map(k => `<div class="cell" data-k="${esc(k)}">${cardHTML(BY[k], { tilt: true })}</div>`).join("")}</div>` : "";
+  const pane = { vitrine: grid(show) || `<p class="muted">${mine ? "Ta vitrine est vide. Ouvre une carte de ta collection, puis « Mettre en vitrine » (6 cartes maximum)." : "Vitrine vide."}</p>`,
+    best: grid(best) || `<p class="muted">Aucune carte pour l'instant.</p>`,
+    trade: grid(ft) || `<p class="muted">${mine ? "Depuis une carte, « Proposer à l'échange » l'ajoute ici." : "Rien pour l'instant."}</p>`,
+    wish: grid(wi) || `<p class="muted">${mine ? "Depuis une carte qui te manque, « Je la cherche » l'ajoute ici." : "Rien pour l'instant."}</p>`,
+    ach: achs.length ? `<div class="list">${achs.map(a => `<div class="item done"><span class="ico"><i class="ic ic-trophy"></i></span><div class="txt"><b>${esc(a[1])}</b><small>${esc(a[2])}</small></div></div>`).join("")}</div>` : `<p class="muted">Aucun succès pour l'instant.</p>` };
+  V().innerHTML = `<div class="pf">
+    <div class="pf-cover${banner ? "" : " nobn"}">${banner ? `<img src="${esc(banner)}" alt="" onerror="this.remove()">` : ""}</div>
+    <div class="pf-head">
+      <div class="pf-av">${avatar ? `<img src="${esc(avatar)}" alt="" onerror="this.remove()">` : `<span>${esc(ini(p.name))}</span>`}</div>
+      <div class="pf-main">
+        <h1>${esc(fd.pseudo || p.name)}</h1>
+        <p class="pf-facts">${mine ? `<span class="tag">C'est toi</span>` : ""}${since ? `<span>Joue depuis ${esc(since)}</span>` : ""}${p.trades ? `<span>${plural(p.trades, "échange")}</span>` : ""}${p.deals ? `<span>${plural(p.deals, "affaire")} au marché</span>` : ""}</p>
+        ${fd.tagline ? `<p class="pf-tag">« ${esc(fd.tagline)} »</p>` : ""}
+        ${fd.bio ? `<div class="pf-bio">${bioHTML(fd.bio)}</div>` : mine && !fiche ? `<p class="small muted">Relie ta fiche joueur sur ORG-Central pour afficher ta photo, ta bannière et ta bio ici.</p>` : ""}
+        <div class="acts">${mine ? `<button class="btn wood sm" id="pf-snd"><i class="ic ic-sound"></i>Sons : ${SFX.on ? "activés" : "coupés"}</button>` : `<button class="btn sm" id="pf-trade"><i class="ic ic-swap"></i>Proposer un échange</button>`}
+          ${fiche ? `<a class="btn wood sm" href="/joueur/${esc(fiche.id)}" target="_blank" rel="noopener">Fiche ORG-Central ↗</a>` : ""}${mine && ST.admin ? `<a class="btn wood sm" href="#admin"><i class="ic ic-gear"></i>Admin</a>` : ""}</div>
+      </div>
+      <dl class="pf-nums"><div><dd>${nf(p.uniq)}</dd><dt>cartes</dt></div><div><dd>${nf(p.myth)}</dd><dt>mythiques</dt></div><div><dd>${nf(p.nalb)}</dd><dt>albums</dt></div><div><dd>${nf(p.nach)}</dd><dt>succès</dt></div><div><dd>${nf(p.opened)}</dd><dt>boosters</dt></div></dl>
+    </div>
+    <nav class="pf-tabs">${tabs.map(([k, l, n]) => `<button type="button" data-pt="${k}" class="${PTAB.t === k ? "on" : ""}">${l}${n !== "" && n != null ? ` <span>${n}</span>` : ""}</button>`).join("")}</nav>
+    <div class="pf-pane">${pane[PTAB.t]}</div></div>`;
+  $$("[data-pt]").forEach(b => b.onclick = () => { PTAB.t = b.dataset.pt; renderProfile(); });
+  $$(".pf-pane .cell").forEach(c => c.onclick = () => openCard(c.dataset.k, { other: !mine }));
   if ($("#pf-snd")) $("#pf-snd").onclick = () => { SFX.set(!SFX.on); renderProfile(); };
   if ($("#pf-trade")) $("#pf-trade").onclick = () => tradeForm({ user_id: id, name: p.name, avatar: p.avatar });
 }
@@ -730,12 +805,15 @@ async function renderAdmin() {
     <section class="panel"><h2>Catalogue</h2><p>${nf(CARDS.length)} cartes en jeu. Le catalogue se calcule à partir du wiki actuel (joueurs, ORGs, saisons ; Survisland n'y est pas), avec les mêmes règles de rareté qu'avant. Les cartes que tu as retirées à la main restent retirées.</p>
       <div class="acts"><button class="btn blue" id="ad-cat">Mettre à jour depuis le wiki</button></div><p class="small" id="ad-cat-s"></p></section>
     <section class="panel"><h2>Demandes de retrait</h2><div id="ad-opt" class="list"><p class="muted">Chargement…</p></div></section>
-    <section class="panel"><h2>Tests</h2><div class="acts"><button class="btn wood sm" id="ad-boost">Me donner des boosters et 1 000 coquillages</button><button class="btn wood sm" id="ad-reset">Remettre ma partie à zéro</button></div>
+    <section class="panel"><h2>Tests</h2>
+      <div class="row"><span>Prochain booster : une carte</span><select class="in" id="ad-force" style="width:auto"><option value="">au hasard</option>${LAD.map(r => `<option value="${r}" ${ST.force_r === r ? "selected" : ""}>${RAR[r]}</option>`).join("")}</select><span class="small muted">garantie (pour toi seulement)</span></div>
+      <div class="acts"><button class="btn wood sm" id="ad-boost">Me donner des boosters et 1 000 coquillages</button><button class="btn wood sm" id="ad-reset">Remettre ma partie à zéro</button></div>
       <div class="sp"></div><h2>Avant la réouverture</h2><div class="warnbox">Efface toutes les parties (cartes, coquillages, échanges, marché, tchat). Le catalogue est gardé. Irréversible.</div>
       <div class="row"><input class="in grow" id="ad-wipe-t" placeholder="Écris TOUT EFFACER"><button class="btn red" id="ad-wipe">Effacer</button></div></section></div>`;
   const re = async () => { await loadAll(); renderAdmin(); };
   if ($("#ad-open")) $("#ad-open").onclick = async () => { if (confirm("Ouvrir le TCG à tous les joueurs connectés ?") && await act("tcg2_admin_open", { on_off: true })) { toast("Le jeu est ouvert."); renderAdmin(); } };
   if ($("#ad-close")) $("#ad-close").onclick = async () => { if (await act("tcg2_admin_open", { on_off: false })) { toast("Le jeu est fermé aux joueurs."); renderAdmin(); } };
+  $("#ad-force").onchange = async e => { if (await act("tcg2_admin_force", { rarity: e.target.value || null })) toast(e.target.value ? `Ton prochain booster contiendra une carte ${RAR[e.target.value].toLowerCase()}.` : "Garantie annulée."); };
   $("#ad-boost").onclick = async () => { if (await act("tcg2_admin_boost")) toast("C'est cadeau."); };
   $("#ad-reset").onclick = async () => { if (confirm("Remettre ta partie à zéro ?") && await act("tcg2_admin_reset", { uid: UID })) { toast("Partie remise à zéro."); await re(); } };
   $("#ad-wipe").onclick = async () => { const t = $("#ad-wipe-t").value.trim(); if (t !== "TOUT EFFACER") { toast("Écris exactement TOUT EFFACER.", "err"); return; }
@@ -764,6 +842,8 @@ async function syncCatalogue() {
     // Raretés choisies à la main dans l'ancien jeu (mêmes règles qu'avant). Aucun retrait automatique : les retraits se font à la main.
     const ovr = {}; try { const r = await SB.from("tcg_rarity").select("card,rarity,updated_at"); (r.data || []).forEach(x => { if (Date.parse(x.updated_at) >= Date.parse("2026-11-21T09:15:00Z")) ovr[x.card] = x.rarity; }); } catch (e) {}
     const rows = await window.TCG_CATALOGUE.build(get, new Set(), window.TCG_SPECIAL || [], ovr);
+    // Images choisies dans l'ancien jeu (table tcg_art) : reprises, sauf si une image a été choisie depuis dans le nouveau jeu.
+    try { const r = await SB.from("tcg_art").select("card,url"); const art = {}; (r.data || []).forEach(x => { if (/^https:\/\//.test(x.url)) art[x.card] = x.url; }); rows.forEach(c => { if (art[c.k]) c.art = art[c.k]; }); } catch (e) {}
     const sync = "c" + Date.now().toString(36);
     for (let i = 0; i < rows.length; i += 1500) { s.textContent = `Envoi : ${nf(Math.min(rows.length, i + 1500))} / ${nf(rows.length)} cartes…`; await rpc("tcg2_admin_cards", { rows: rows.slice(i, i + 1500), sync }); }
     const r = await rpc("tcg2_admin_cards_done", { sync });
@@ -785,7 +865,10 @@ const SFX = (() => { let ctx = null, out = null, on = true; try { on = localStor
     const v = c.createGain(); v.gain.setValueAtTime(o.g || .1, t); v.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(f).connect(v).connect(out); s.start(t); s.stop(t + d + .05); };
   const chord = (fs, o = {}) => fs.forEach((f, i) => tone(f, o.d || .6, { g: o.g || .045, at: (o.at || 0) + i * (o.step || .07) }));
   return { get on() { return on; }, set(v) { on = v; try { localStorage.setItem("oc-tcg-sound", v ? "1" : "0"); } catch (e) {} },
-    tear() { noise(.35, { g: .16, f0: 1000, f1: 6000 }); }, rumble() { noise(.7, { g: .05, f0: 150, f1: 300, ft: "lowpass" }); }, flip() { noise(.14, { g: .07, f0: 900, f1: 3500 }); }, swipe() { noise(.18, { g: .05, f0: 2500, f1: 600 }); },
+    tear() { noise(.35, { g: .16, f0: 1000, f1: 6000 }); },
+    step(i) { tone(262 * Math.pow(1.26, i), .35, { g: .05 + i * .01, type: "triangle" }); tone(524 * Math.pow(1.26, i), .25, { g: .02, type: "sine", at: .04 }); if (i >= 4) noise(.4, { g: .06, f0: 200, f1: 90, ft: "lowpass" }); },
+    hush() { tone(110, 1, { g: .08, type: "sine", slide: .5 }); },
+    secret() { [523, 659, 784, 988, 1175, 1319, 1568, 2093].forEach((f, i) => tone(f, .9, { g: .045, at: i * .08, type: i % 2 ? "sine" : "triangle" })); tone(65, 2, { g: .14, type: "sine" }); noise(1.2, { g: .05, f0: 3000, f1: 9000, ft: "highpass", at: .3 }); }, rumble() { noise(.7, { g: .05, f0: 150, f1: 300, ft: "lowpass" }); }, flip() { noise(.14, { g: .07, f0: 900, f1: 3500 }); }, swipe() { noise(.18, { g: .05, f0: 2500, f1: 600 }); },
     coin() { tone(1318, .09, { type: "square", g: .022 }); tone(1760, .16, { type: "square", g: .022, at: .07 }); }, ach() { chord([523, 659, 784, 1046], { step: .09 }); },
     reveal(r) { const i = RI(r); if (i <= 1) return tone(i ? 660 : 520, .12, { g: .03 }); if (i === 2) return chord([880, 1318], { step: .05 });
       if (i === 3) return chord([659, 784, 1046], { d: .8 }); if (i === 4) { chord([523, 784, 1046, 1318], { d: 1.2 }); tone(130, .9, { g: .08, type: "sine" }); return; }
