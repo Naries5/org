@@ -1,0 +1,118 @@
+/* =========================================================================
+   ESSAI « JARDIN SUSPENDU » pour ORG-Central (même univers que le TCG).
+   Fichier ajouté par-dessus styles.css : supprimer le lien dans index.html suffit à revenir en arrière.
+   ========================================================================= */
+:root{
+  --t1:#f2b544; --t2:#ff8fb0;
+  --bg:#0c1a15; --surface:#16271f; --surface-2:#1f3529; --ink:#f5f1e3; --muted:#aab7a2; --line:#2c4a39; --line-soft:#21382c;
+  --accent:#f2b544; --accent-ink:#2b1d02; --gold:#f2b544; --ok:#7cd67f; --live:#ff8fb0; --live-soft:rgba(255,143,176,.16); --info:#7fd8cf;
+  --font-display:"Gluten","Atkinson Hyperlegible",system-ui,sans-serif;
+  --font-body:"Atkinson Hyperlegible",system-ui,sans-serif;
+  --font-cond:"Atkinson Hyperlegible",system-ui,sans-serif;
+  --out:#06100c;
+  --vine:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='54' viewBox='0 0 180 54'%3E%3Cg fill='none' stroke='%232f6a37' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M14 0c4 10-4 20 0 34'/%3E%3Cpath d='M62 0c-3 7 3 12 0 19'/%3E%3Cpath d='M108 0c4 15-4 26 1 46'/%3E%3Cpath d='M150 0c-3 6 2 10 0 15'/%3E%3C/g%3E%3Cg fill='%234f9a4f'%3E%3Cellipse cx='10' cy='9' rx='6' ry='2.8' transform='rotate%28-35 10 9%29'/%3E%3Cellipse cx='18' cy='18' rx='6' ry='2.8' transform='rotate%2835 18 18%29'/%3E%3Cellipse cx='11' cy='28' rx='5' ry='2.5' transform='rotate%28-30 11 28%29'/%3E%3Cellipse cx='66' cy='8' rx='5.5' ry='2.6' transform='rotate%2830 66 8%29'/%3E%3Cellipse cx='58' cy='16' rx='5' ry='2.4' transform='rotate%28-30 58 16%29'/%3E%3Cellipse cx='104' cy='10' rx='6' ry='2.8' transform='rotate%28-35 104 10%29'/%3E%3Cellipse cx='113' cy='21' rx='6' ry='2.8' transform='rotate%2835 113 21%29'/%3E%3Cellipse cx='104' cy='32' rx='5.5' ry='2.6' transform='rotate%28-30 104 32%29'/%3E%3Cellipse cx='154' cy='8' rx='5' ry='2.4' transform='rotate%2830 154 8%29'/%3E%3C/g%3E%3Cg fill='%237cc46d'%3E%3Cellipse cx='20' cy='17' rx='3' ry='1.4' transform='rotate%2835 20 17%29'/%3E%3Cellipse cx='115' cy='20' rx='3' ry='1.4' transform='rotate%2835 115 20%29'/%3E%3C/g%3E%3Ccircle cx='109' cy='46' r='3.2' fill='%23ff8fb0'/%3E%3Ccircle cx='109' cy='46' r='1.2' fill='%23ffe08a'/%3E%3Ccircle cx='14' cy='34' r='2.6' fill='%23f4d35e'/%3E%3C/svg%3E");--leaves:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='40' viewBox='0 0 70 40'%3E%3Cg fill='%234f9a4f'%3E%3Cpath d='M2 4c14-6 26 0 30 10-12 4-24 0-30-10z'/%3E%3Cpath d='M4 6c2 14 10 22 20 24 2-12-6-20-20-24z'/%3E%3C/g%3E%3Cg fill='%2377bf68'%3E%3Cpath d='M30 2c10-4 22 0 26 8-10 3-20 0-26-8z'/%3E%3C/g%3E%3Ccircle cx='34' cy='12' r='3.4' fill='%23ff8fb0'/%3E%3Ccircle cx='34' cy='12' r='1.3' fill='%23ffe08a'/%3E%3C/svg%3E");--branch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='30' viewBox='0 0 240 30'%3E%3Cpath d='M0 12c40-6 80 6 120 0s80-6 120 0' stroke='%235a3b22' stroke-width='6' fill='none'/%3E%3Cpath d='M0 12c40-6 80 6 120 0s80-6 120 0' stroke='%237a5434' stroke-width='2' fill='none' transform='translate%280 -1.5%29'/%3E%3Cg fill='%234f9a4f'%3E%3Cellipse cx='30' cy='18' rx='8' ry='3.4' transform='rotate%2830 30 18%29'/%3E%3Cellipse cx='90' cy='6' rx='8' ry='3.4' transform='rotate%28-25 90 6%29'/%3E%3Cellipse cx='150' cy='18' rx='8' ry='3.4' transform='rotate%2825 150 18%29'/%3E%3Cellipse cx='205' cy='5' rx='8' ry='3.4' transform='rotate%28-30 205 5%29'/%3E%3C/g%3E%3Ccircle cx='120' cy='16' r='3.6' fill='%23ff8fb0'/%3E%3Ccircle cx='120' cy='16' r='1.4' fill='%23ffe08a'/%3E%3C/svg%3E");--moss:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14' viewBox='0 0 120 14'%3E%3Cpath d='M0 0h120v4c-6 0-8 6-12 6s-5-5-10-5-6 8-11 8-5-6-10-6-7 4-12 4-5-7-11-7-6 5-11 5-6-3-10-3-7 6-12 6S4 4 0 4Z' fill='%233e7f45'/%3E%3Cpath d='M0 0h120v2c-8 0-10 4-16 4S96 2 90 2s-8 5-14 5-7-4-12-4-8 3-14 3-7-4-13-4-7 3-12 3S8 2 0 2Z' fill='%235aa357'/%3E%3C/svg%3E");--corner:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cpath d='M2 2c20 2 34 10 40 30' stroke='%232f6a37' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Cg fill='%235fae5a'%3E%3Cellipse cx='14' cy='6' rx='7' ry='3' transform='rotate%2820 14 6%29'/%3E%3Cellipse cx='28' cy='14' rx='7' ry='3' transform='rotate%2845 28 14%29'/%3E%3Cellipse cx='37' cy='25' rx='6' ry='2.6' transform='rotate%2865 37 25%29'/%3E%3C/g%3E%3Ccircle cx='22' cy='9' r='3.4' fill='%23ff8fb0'/%3E%3Ccircle cx='22' cy='9' r='1.3' fill='%23ffe08a'/%3E%3C/svg%3E");--leafm:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 17C3 8 9 3 18 2c-1 9-6 15-15 15Zm2-1c3-4 6-7 10-10-4 2-7 5-10 10Z' fill-rule='evenodd'/%3E%3C/svg%3E");--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='40' viewBox='0 0 160 40'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.16' stroke-width='1'%3E%3Cpath d='M0 8c30-3 60 3 90 0s50-2 70 1'/%3E%3Cpath d='M0 19c40 3 70-3 100 0s40 2 60-1'/%3E%3Cpath d='M0 31c25-2 55 2 80 0s55-3 80 1'/%3E%3C/g%3E%3Cellipse cx='118' cy='22' rx='7' ry='3' fill='none' stroke='%23000' stroke-opacity='.18'/%3E%3C/svg%3E");
+  --wood-a:#8a6040;--wood-b:#5e3f26;
+}
+html{background:var(--bg)}
+body,main#app{background:transparent!important}
+body{font-family:var(--font-body)}
+
+/* ---- Décor : crépuscule, îles qui flottent, lucioles, papillons ---- */
+.jd-sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:radial-gradient(70% 45% at 50% -5%,rgba(255,214,120,.22),transparent 70%),linear-gradient(180deg,#1d4a40 0%,#143a31 30%,#0e2620 62%,#0a1813 100%)}
+.jd-sky svg.isles{position:absolute;inset:0;width:100%;height:100%}
+.jd-sky .isles g{animation:jdfloat 9s ease-in-out infinite}
+.jd-sky .isles g:nth-child(3){animation-duration:12s;animation-delay:-4s}.jd-sky .isles g:nth-child(4){animation-duration:15s;animation-delay:-7s}
+@keyframes jdfloat{50%{transform:translateY(-14px)}}
+.jd-sky .ff{position:absolute;inset:0;background-image:radial-gradient(2px 2px at 12% 30%,#ffe9a0 50%,transparent 51%),radial-gradient(2px 2px at 34% 62%,#ffe9a0 50%,transparent 51%),radial-gradient(1.6px 1.6px at 58% 40%,#fff3c4 50%,transparent 51%),radial-gradient(2px 2px at 76% 70%,#ffe9a0 50%,transparent 51%),radial-gradient(1.6px 1.6px at 88% 24%,#fff3c4 50%,transparent 51%);background-size:620px 520px;animation:jdff 14s ease-in-out infinite alternate;opacity:.7}
+@keyframes jdff{to{background-position:30px -40px;opacity:.35}}
+.jd-sky .bfly{position:absolute;width:26px;height:20px;left:-40px;top:30%;animation:jdfly 30s linear infinite}
+.jd-sky .bfly.b2{top:64%;animation-duration:38s;animation-delay:-14s}
+.jd-sky .bfly svg{width:100%;height:100%;animation:jdflap .22s ease-in-out infinite alternate}
+@keyframes jdfly{0%{transform:translate(0,0)}25%{transform:translate(28vw,-60px)}50%{transform:translate(55vw,30px)}75%{transform:translate(80vw,-40px)}100%{transform:translate(110vw,10px)}}
+@keyframes jdflap{to{transform:scaleX(.35)}}
+
+/* ---- En-tête : une branche d'où pendent les panneaux, des lianes dessous ---- */
+.top{background:linear-gradient(180deg,#16271f,#11201a)!important;backdrop-filter:none!important;border-bottom:2px solid #000!important;box-shadow:inset 0 -3px 0 #2f6a37}
+.top::before{content:"";position:absolute;left:0;right:0;top:2px;height:30px;background:var(--branch) 0 0/240px 30px repeat-x;pointer-events:none}
+.top::after{content:"";position:absolute;left:0;right:0;top:100%;height:54px;background:var(--vine) 0 0/180px 54px repeat-x;pointer-events:none;z-index:-1}
+.top-in{align-items:flex-start!important}
+.brand,nav.main a{position:relative;border:2px solid #000!important;color:#f6e2c0!important;text-shadow:0 1px 0 rgba(0,0,0,.6)!important;
+  background:var(--grain) 0 0/160px 40px,linear-gradient(180deg,var(--wood-a),var(--wood-b))!important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.16),inset 0 -3px 0 rgba(0,0,0,.28),0 4px 0 rgba(0,0,0,.55)!important;transform:rotate(var(--rot,0deg));transform-origin:50% -30px;transition:transform .3s}
+.brand{margin-top:28px;padding:6px 14px 7px!important;border-radius:6px 9px 5px 8px!important;--rot:-1.5deg;font-family:var(--font-display)!important;text-transform:none!important}
+.brand .star{color:#ff8fb0}
+nav.main{gap:10px!important;align-items:flex-start}
+nav.main a{margin:32px 0 6px!important;padding:5px 13px 6px!important;border-radius:5px 8px 4px 7px!important;font-family:var(--font-display)!important;font-weight:700!important;text-transform:none!important;letter-spacing:0!important;font-size:1rem!important}
+nav.main a:nth-child(odd){--rot:-2deg}nav.main a:nth-child(even){--rot:1.5deg}
+.brand::before,.brand::after,nav.main a::before,nav.main a::after{content:"";position:absolute;bottom:100%;left:22%;width:2px;height:30px;background:#3b2615}
+.brand::after,nav.main a::after{left:auto;right:22%}
+nav.main a:hover{animation:jdswing 1.2s ease-in-out}
+@keyframes jdswing{20%{transform:rotate(6deg)}45%{transform:rotate(-4deg)}70%{transform:rotate(2deg)}100%{transform:rotate(var(--rot,0deg))}}
+nav.main a[aria-current="page"]{--rot:0deg;color:#2b1d02!important;background:var(--grain) 0 0/160px 40px,linear-gradient(180deg,#ffd76a,#e0a11e)!important;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -3px 0 rgba(0,0,0,.2),0 4px 0 rgba(0,0,0,.55),0 0 22px rgba(255,215,106,.35)!important;border-bottom:2px solid #000!important}
+.gsearch,.top .role{margin-top:30px}
+.gsearch input{border-radius:16px 5px 16px 5px!important;background:#0a1511!important;border:2px solid #000!important}
+
+/* ---- Titres ---- */
+h1,h2{font-family:var(--font-display)!important;text-transform:none!important;letter-spacing:0!important}
+h1{color:#fff3d6!important;text-shadow:0 3px 0 rgba(0,0,0,.6)!important}
+#app h1:not(.hx-t){position:relative;display:inline-block;padding:6px 20px 8px;margin-top:40px;font-size:1.9rem;
+  background:var(--grain) 0 0/160px 40px,linear-gradient(180deg,#7d5534,#56391f);border:2px solid #000;border-radius:8px 11px 7px 10px;transform:rotate(-1.2deg);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.16),inset 0 -4px 0 rgba(0,0,0,.25),0 5px 0 rgba(0,0,0,.4)}
+#app h1:not(.hx-t)::before,#app h1:not(.hx-t)::after{content:"";position:absolute;bottom:100%;left:18%;width:2px;height:42px;background:linear-gradient(#2f6a37,#4f9a4f)}
+#app h1:not(.hx-t)::after{left:auto;right:18%;height:34px}
+.hx-t{position:relative;display:inline-block;padding:10px 34px 14px;margin-top:60px!important;color:#fff3d6!important;
+  background:var(--grain) 0 0/160px 40px,linear-gradient(180deg,#7d5534,#3d2614);border:3px solid #000;border-radius:10px 16px 9px 14px;
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.16),inset 0 -6px 0 rgba(0,0,0,.3),0 8px 0 rgba(0,0,0,.55),0 0 60px rgba(255,215,106,.15)}
+.hx-t::before,.hx-t::after{content:"";position:absolute;bottom:100%;left:14%;width:3px;height:140px;background:linear-gradient(#2f6a37,#4f9a4f)}
+.hx-t::after{left:auto;right:14%}
+.block-head>h2{position:relative;display:inline-block;padding:4px 14px 6px 34px;font-size:1.1rem!important;color:#0d2410!important;text-shadow:none!important;
+  background:linear-gradient(180deg,#8fd18a,#5fae5a);border:2px solid #000;border-radius:16px 5px 16px 5px;box-shadow:0 3px 0 rgba(0,0,0,.5);transform:rotate(-1deg)}
+.block-head>h2::before{content:"";position:absolute;left:10px;top:50%;width:16px;height:16px;margin-top:-8px;background:#1d5a2a;-webkit-mask:var(--leafm) center/contain no-repeat;mask:var(--leafm) center/contain no-repeat}
+
+/* ---- Terrasses de pierre moussue (cadres, encarts, tableaux) ---- */
+.ccard,.stile,.infobox,.og,.taupe-panel,.th-card,.panel,.modal-in,#modal .box,.wins,.pf-head,.ins2{border-color:#000!important}
+.infobox,.stile{background:linear-gradient(170deg,#2a4334,#17271f)!important;box-shadow:0 0 0 2px #000,inset 0 4px 0 #3e7f45,0 6px 0 rgba(0,0,0,.35)!important}
+table{background:rgba(16,30,24,.85);border-radius:16px 8px 18px 10px;overflow:hidden;box-shadow:0 0 0 2px #000,inset 0 4px 0 #3e7f45}
+thead th{color:#ffd76a!important;background:rgba(0,0,0,.25)}
+tbody tr{border-color:rgba(255,255,255,.06)!important}
+tbody tr:hover{background:rgba(108,197,111,.08)!important}
+
+/* ---- Boutons en feuille ---- */
+.btn{border-radius:16px 5px 16px 5px!important;border:2px solid #000!important;box-shadow:0 3px 0 #000;background:#2f4337!important;color:var(--ink)!important;font-family:var(--font-display)!important;font-weight:700!important}
+.btn.primary{background:linear-gradient(180deg,#ffd76a,#f2b544)!important;color:#2b1d02!important;box-shadow:inset 0 -3px 0 #b5780f,0 3px 0 #000!important}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #000!important}
+.seg{border-radius:18px 6px 18px 6px!important;border:2px solid #000!important;background:#0f1d17!important}
+.seg-b{border-radius:14px 4px 14px 4px!important;text-transform:none!important;letter-spacing:0!important;font-weight:700!important}
+.seg-b[aria-pressed="true"],.seg-b.on{background:var(--ok)!important;color:#0d2410!important}
+input,select,textarea{background:#0a1511!important;border:2px solid #000!important;border-radius:12px 4px 12px 4px!important}
+
+/* ---- Photos et logos ---- */
+.ptile img,.otile img,.ph-av img{border-radius:14px 6px 14px 6px}
+
+/* ---- Pied de page : une branche ---- */
+footer.site{position:relative;border-top:0!important;padding-top:44px!important;text-transform:none!important;letter-spacing:0!important}
+footer.site::before{content:"";position:absolute;left:0;right:0;top:8px;height:30px;background:var(--branch) 0 0/240px 30px repeat-x}
+
+/* ---- Téléphone ---- */
+@media (max-width:1100px){
+  .top{position:relative}
+  nav.main{padding-top:6px;background:var(--branch) 0 0/240px 30px repeat-x}
+  nav.main a{margin-top:24px!important}
+  nav.main a::before,nav.main a::after{height:22px}
+  .hx-t::before,.hx-t::after{height:70px}
+}
+
+
+/* ---- Profils, ORGs et saisons : la page reprend la couleur de la photo ou du logo, comme avant ----
+   Pas de planche sur le nom : le titre garde le style d'origine, teinté par la couleur de la page.
+   Le jardin, lui, se teinte de cette couleur. */
+html[data-page="joueur"] #app h1,html[data-page="org"] #app h1,html[data-page="saison"] #app h1{
+  display:block;padding:0;margin-top:0;background:none!important;border:0!important;box-shadow:none!important;transform:none!important;
+  color:var(--t1)!important;text-shadow:3px 3px 0 #000,0 0 30px color-mix(in srgb,var(--t1) 35%,transparent)!important}
+html[data-page="joueur"] #app h1::before,html[data-page="joueur"] #app h1::after,html[data-page="org"] #app h1::before,html[data-page="org"] #app h1::after,html[data-page="saison"] #app h1::before,html[data-page="saison"] #app h1::after{display:none}
+html[data-page="joueur"] .jd-sky::after,html[data-page="org"] .jd-sky::after,html[data-page="saison"] .jd-sky::after{content:"";position:absolute;inset:0;
+  background:radial-gradient(60% 50% at 25% 15%,color-mix(in srgb,var(--t1) 30%,transparent),transparent 70%),radial-gradient(50% 45% at 85% 35%,color-mix(in srgb,var(--t2) 22%,transparent),transparent 70%);transition:opacity .4s}
+html[data-page="joueur"] .infobox,html[data-page="org"] .infobox,html[data-page="saison"] .infobox{box-shadow:0 0 0 2px color-mix(in srgb,var(--t1) 65%,transparent),0 0 40px color-mix(in srgb,var(--t1) 18%,transparent)!important}
+html[data-page="joueur"] .btn.primary,html[data-page="org"] .btn.primary,html[data-page="saison"] .btn.primary{background:var(--t1)!important;box-shadow:0 3px 0 #000,0 6px 20px color-mix(in srgb,var(--t1) 35%,transparent)!important}
+html[data-page="joueur"] .block-head>h2,html[data-page="org"] .block-head>h2,html[data-page="saison"] .block-head>h2{background:linear-gradient(180deg,color-mix(in srgb,var(--t1) 70%,#fff),var(--t1))}
+html[data-page="joueur"] .pf-tabs [aria-selected="true"],html[data-page="joueur"] thead th,html[data-page="org"] thead th,html[data-page="saison"] thead th{color:var(--t1)!important}
