@@ -29,6 +29,14 @@
       "destination": "/api/share?t=j&id=:id&page=1"
     },
     {
+      "source": "/speed",
+      "destination": "/speed-files/index.html"
+    },
+    {
+      "source": "/speed/admin",
+      "destination": "/speed-files/admin.html"
+    },
+    {
       "source": "/((?!api/|_blob/).*)",
       "destination": "/index.html"
     }
@@ -54,6 +62,19 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/speed-files/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
         }
       ]
     }

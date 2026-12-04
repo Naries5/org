@@ -1,0 +1,95 @@
+// Outils partagés entre la page joueur et la page admin des speeds.
+const $ = (sel, root = document) => root.querySelector(sel);
+
+// Crée un élément. Le texte passe toujours par textContent (jamais de HTML injecté).
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === false || v == null) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : String(c));
+  }
+  return el;
+}
+
+// Client Supabase d'ORG-Central. Côté joueur, aucune session (persist: false).
+function speedClient(persist) {
+  const C = window.ORG_CENTRAL_CONFIG;
+  // Toute requête abandonne au bout de 10 s.
+  const tfetch = (u, o = {}) => {
+    if (o.signal) return fetch(u, o);
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
+    return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t));
+  };
+  return supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
+    global: { fetch: tfetch },
+    auth: persist
+      ? { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'org-central-auth' }
+      : { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
+// Renvoie data, ou lève une erreur lisible.
+async function must(promise) {
+  const { data, error } = await promise;
+  if (error) throw new Error(error.message || 'Erreur de connexion à la base');
+  return data;
+}
+
+const store = {
+  get(area, k) { try { return window[area].getItem(k); } catch { return null; } },
+  set(area, k, v) { try { window[area].setItem(k, v); } catch {} },
+  del(area, k) { try { window[area].removeItem(k); } catch {} },
+};
+
+function formatTime(ms) {
+  if (ms == null) return '—';
+  const s = ms / 1000;
+  const m = Math.floor(s / 60);
+  const r = (s % 60).toFixed(1);
+  return m ? `${m} min ${r.padStart(4, '0')} s` : `${r} s`;
+}
+
+function initials(name) {
+  return String(name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+}
+
+// Photos : chargées une fois puis gardées en mémoire (clé id + version).
+const photoCache = new Map();
+let photoLoader = null; // (id) => Promise<dataURL|null>, défini par chaque page
+
+// Portrait carré ; grisé et barré si le joueur est éliminé.
+function portrait(p, cls = '') {
+  const box = h('div', { class: `portrait ${cls} ${p.status === 'eliminated' ? 'out' : ''}` });
+  const fallback = h('span', {}, initials(p.character || p.name));
+  box.append(fallback);
+  if (p.photo_v > 0 && photoLoader) {
+    const key = p.id + ':' + p.photo_v;
+    if (!photoCache.has(key)) photoCache.set(key, photoLoader(p.id).catch(() => { photoCache.delete(key); return null; }));
+    photoCache.get(key).then(src => { if (src) box.replaceChildren(h('img', { src, alt: '' })); });
+  }
+  return box;
+}
+
+// Recadre l'image en carré et la réduit avant envoi.
+function resizeImage(file, size = 400) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
+    img.src = url;
+  });
+}

@@ -37,3 +37,10 @@ Dans `config.js`, remplace les deux valeurs par celles de Supabase → **Project
 - **Admin** : tout, y compris rôles, hosts, validation des « C'est moi ».
 - **Host** : crée des joueurs, modifie uniquement les ORGs qui lui sont attribuées (Admin → Comptes et rôles).
 - **Joueur** : s'inscrit aux saisons ouvertes, demande à relier sa fiche (« C'est moi »), modifie sa photo, sa bio et ses pronoms une fois reliée.
+
+## Speeds (`/speed`)
+Mini-site pour les survivor speeds Discord : profils joueurs avec code, épreuves, éliminations, classements.
+- **Mise en place** : lancer `update-35-speed.sql` dans Supabase (une seule fois).
+- **Joueurs** : `/speed`, connexion avec le code envoyé par l'organisateur (pas de compte nécessaire).
+- **Organisation** : `/speed/admin`, réservé aux admins et au propriétaire du site (connexion Discord).
+- Fichiers dans `speed-files/`. Les types d'épreuves sont dans `speed-files/types.js` (un objet par type : formulaire admin, affichage joueur, correction).

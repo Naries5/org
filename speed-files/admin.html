@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin — Speed</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/speed-files/style.css?v=1">
+</head>
+<body>
+  <main class="wide">
+    <!-- Chargement / connexion / accès refusé -->
+    <div id="gate" class="login">
+      <h1>Speeds — admin</h1>
+      <p class="muted" id="gate-msg">Chargement…</p>
+      <div id="gate-actions" class="actions" style="justify-content:center"></div>
+    </div>
+
+    <!-- Première speed -->
+    <div id="first" class="login" hidden>
+      <h1>Nouvelle speed</h1>
+      <p class="muted">Donne un nom à ta première speed.</p>
+      <form id="first-form">
+        <input id="first-title" type="text" required maxlength="120" style="text-transform:none;font-size:16px" placeholder="Danganronpa — Survivor Speed">
+        <button class="primary" type="submit">Créer</button>
+      </form>
+    </div>
+
+    <div id="panel" hidden>
+      <header class="top">
+        <span class="row">
+          <select id="event-select" aria-label="Speed affichée" style="width:auto;font-weight:600"></select>
+          <button class="small" id="event-new">Nouvelle speed</button>
+        </span>
+        <span class="row">
+          <strong id="fcount"></strong>
+          <a href="/speed" target="_blank" class="small muted">Page joueurs ↗</a>
+          <a href="/" class="small muted">ORG-Central</a>
+        </span>
+      </header>
+      <p class="error" id="err"></p>
+
+      <!-- Épreuves -->
+      <h2>Épreuves</h2>
+      <div id="trials"></div>
+      <details class="card" id="trial-new">
+        <summary><strong>Nouvelle épreuve</strong></summary>
+        <form id="trial-form">
+          <div class="grid2">
+            <div><label for="t-title">Titre</label><input id="t-title" type="text" required maxlength="120"></div>
+            <div><label for="t-type">Type</label><select id="t-type"></select></div>
+          </div>
+          <div id="t-fields"></div>
+          <div class="actions"><button class="primary" type="submit">Créer (brouillon)</button></div>
+        </form>
+      </details>
+
+      <!-- Joueurs -->
+      <h2>Joueurs</h2>
+      <div class="card">
+        <form id="player-form">
+          <div class="grid2">
+            <div><label for="p-name">Pseudo Discord</label><input id="p-name" type="text" required maxlength="60"></div>
+            <div><label for="p-char">Personnage</label><input id="p-char" type="text" list="characters" maxlength="60"></div>
+          </div>
+          <label>Photo de profil</label>
+          <div class="photo-pick">
+            <div class="portrait m" id="p-preview"><span>?</span></div>
+            <input id="p-photo" type="file" accept="image/*">
+          </div>
+          <div class="actions">
+            <button class="primary" type="submit" id="p-submit">Ajouter le joueur</button>
+            <button type="button" id="p-cancel" hidden>Annuler</button>
+          </div>
+        </form>
+      </div>
+      <div class="actions" style="margin:0 0 10px">
+        <button class="small" id="copy-codes">Copier tous les codes</button>
+      </div>
+      <table class="players">
+        <thead><tr><th></th><th>Joueur</th><th>Code</th><th class="hide-sm">Statut</th><th></th></tr></thead>
+        <tbody id="players"></tbody>
+      </table>
+
+      <!-- Réglages de la speed -->
+      <h2>Cette speed</h2>
+      <form id="settings-form" class="row">
+        <input id="s-title" type="text" aria-label="Nom de la speed" maxlength="120">
+        <button type="submit">Renommer</button>
+        <button type="button" class="danger" id="event-delete">Supprimer la speed</button>
+      </form>
+    </div>
+  </main>
+
+  <datalist id="characters">
+    <option>Makoto Naegi</option><option>Kyoko Kirigiri</option><option>Byakuya Togami</option><option>Toko Fukawa</option>
+    <option>Aoi Asahina</option><option>Yasuhiro Hagakure</option><option>Sayaka Maizono</option><option>Leon Kuwata</option>
+    <option>Chihiro Fujisaki</option><option>Mondo Owada</option><option>Kiyotaka Ishimaru</option><option>Hifumi Yamada</option>
+    <option>Celestia Ludenberg</option><option>Sakura Ogami</option><option>Mukuro Ikusaba</option><option>Junko Enoshima</option>
+    <option>Hajime Hinata</option><option>Chiaki Nanami</option><option>Nagito Komaeda</option><option>Sonia Nevermind</option>
+    <option>Gundham Tanaka</option><option>Kazuichi Soda</option><option>Fuyuhiko Kuzuryu</option><option>Peko Pekoyama</option>
+    <option>Akane Owari</option><option>Nekomaru Nidai</option><option>Ibuki Mioda</option><option>Mikan Tsumiki</option>
+    <option>Hiyoko Saionji</option><option>Mahiru Koizumi</option><option>Teruteru Hanamura</option><option>Byakuya Twogami</option>
+    <option>Kaede Akamatsu</option><option>Shuichi Saihara</option><option>Kokichi Oma</option><option>Kaito Momota</option>
+    <option>Maki Harukawa</option><option>Himiko Yumeno</option><option>Tenko Chabashira</option><option>Angie Yonaga</option>
+    <option>Korekiyo Shinguji</option><option>Miu Iruma</option><option>K1-B0</option><option>Ryoma Hoshi</option>
+    <option>Rantaro Amami</option><option>Gonta Gokuhara</option><option>Kirumi Tojo</option><option>Tsumugi Shirogane</option>
+  </datalist>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+  <script src="/config.js"></script>
+  <script src="/speed-files/common.js?v=1"></script>
+  <script src="/speed-files/types.js?v=1"></script>
+  <script src="/speed-files/admin.js?v=1"></script>
+</body>
+</html>
