@@ -45,19 +45,19 @@ function testTrial(t) {
     const start = Date.now();
     const body = h('div', {});
     panel.replaceChildren(h('h2', { class: 'panel-title' }, t.title), body);
-    type.render(body, cfg, async answer => done(answer, Date.now() - start), null, { startedAt: start });
+    type.render(body, cfg, async answer => done(answer, Date.now() - start), null, { startedAt: start, guess: words => Promise.resolve(type.localGuess ? type.localGuess(t.config || {}, words) : {}) });
   };
   // 3. Résultat calculé sur place
   const done = (answer, ms) => {
     const r = type.score(t.config || {}, answer);
     const m = type.mistakes ? type.mistakes(t.config || {}, answer) : null;
-    panel.replaceChildren(h('h2', { class: 'panel-title' }, 'Résultat du test'),
+    panel.replaceChildren(...[h('h2', { class: 'panel-title' }, 'Résultat du test'),
       h('div', { class: 'myrank', style: 'justify-content:center' }, h('div', { class: 'big' }, r.detail || String(r.score)), h('div', { class: 'muted' }, 'Temps : ' + formatTime(ms))),
       Array.isArray(m) && m.length ? h('div', { class: 'mistakes' },
         h('p', { class: 'muted small' }, m[0].missed ? 'Les plus longs mots que tu aurais pu trouver :' : `Tes ${m.length} erreur${m.length > 1 ? 's' : ''} :`),
         m[0].missed ? h('div', { class: 'wg-list' }, m.map(x => h('span', { class: 'wg-word' }, x.missed, h('sup', {}, '+' + x.points))))
           : h('ul', {}, m.map(x => h('li', {}, h('span', { class: 'm-pair' }, `${x.a} / ${x.b}`), h('span', { class: 'm-ko' }, x.picked ? '✗ ' + x.picked : '✗ pas de réponse'), h('span', { class: 'm-ok' }, '✓ ' + x.good))))) : null,
-      h('div', { class: 'actions', style: 'justify-content:center;margin-top:20px' }, h('button', { class: 'accent', onclick: intro }, 'Recommencer')));
+      h('div', { class: 'actions', style: 'justify-content:center;margin-top:20px' }, h('button', { class: 'accent', onclick: intro }, 'Recommencer'))].filter(Boolean));
     return Promise.resolve();
   };
   intro();

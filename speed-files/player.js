@@ -220,7 +220,7 @@ function trialScreen(s, F) {
         err.textContent = '';
         try { await must(sb.rpc('speed_submit', { p_code: code, p_trial: t.id, p_answer: answer })); store.del('localStorage', memoKey); await refresh(); }
         catch (e) { err.textContent = e.message; throw e; }
-      }, memo, { startedAt: ts(t.my_start) - offset });
+      }, memo, { startedAt: ts(t.my_start) - offset, guess: words => must(sb.rpc('speed_pedantix', { p_code: code, p_trial: t.id, p_words: words })) });
       if (!type) err.textContent = 'Type d’épreuve inconnu. Recharge la page.';
       else if (type.needsDict && !window.SPEED_DICT.set) {
         body.append(h('p', { class: 'muted', style: 'text-align:center' }, 'Chargement du dictionnaire…'));

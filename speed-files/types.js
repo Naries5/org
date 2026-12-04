@@ -107,6 +107,45 @@
   }
   const fmtGrid = g => { const n = Math.round(Math.sqrt(g.length)); return g.match(new RegExp(`.{1,${n}}`, 'g')).join(' '); };
 
+  // ---- Pédantix ----
+  const pxNorm = w => String(w || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]/g, '');
+  const SMALL = new Set('le la les l de des du d un une et a au aux en est il elle ils elles on ne n pas que qu qui se s sa son ses ce c cette ces par pour sur dans ou plus ont ete etre sont avec y'.split(' '));
+  // Découpe en mots (lettres et chiffres) et séparateurs ; n = forme normalisée des mots à deviner
+  function pxTokens(text, small) {
+    const out = [];
+    const src = String(text || '').replace(/\r/g, '').replace(/\[\d+\]/g, '').replace(/\n{2,}/g, '\n').trim();
+    const re = /[\p{L}\p{N}]+/gu;
+    let last = 0, m;
+    const sep = str => { for (const part of str.split(/(\n)/)) if (part) out.push({ w: part }); };
+    while ((m = re.exec(src))) {
+      if (m.index > last) sep(src.slice(last, m.index));
+      const n = pxNorm(m[0]);
+      out.push(small && SMALL.has(n) ? { w: m[0] } : { w: m[0], n });
+      last = m.index + m[0].length;
+    }
+    if (last < src.length) sep(src.slice(last));
+    return out;
+  }
+  // Même règle que la fonction SQL speed_pedantix : mot identique, ou même mot au singulier/pluriel (s, x) au-delà de 3 lettres
+  const pxStem = w => (w.length > 3 ? w.replace(/[sx]$/, '') : null);
+  const pxMatch = (n, w) => n === w || (pxStem(w) !== null && n.length > 3 && pxStem(n) === pxStem(w));
+  function pxGuess(c, words) {
+    const res = {};
+    for (const w of words.slice(0, 300)) {
+      const hit = list => (list || []).map((t, i) => [i, t]).filter(([, t]) => t.n && pxMatch(t.n, w)).map(([i, t]) => [i, t.w]);
+      res[w] = { text: hit(c.tokens), title: hit(c.title_tokens) };
+    }
+    return res;
+  }
+  function pxResult(c, answer) {
+    const words = [...new Set((Array.isArray(answer) ? answer : []).map(pxNorm).filter(Boolean))];
+    const hidden = (c.tokens || []).filter(t => t.n);
+    const seen = hidden.filter(t => words.some(w => pxMatch(t.n, w))).length;
+    const title = (c.title_tokens || []).filter(t => t.n);
+    const found = title.length > 0 && title.every(t => words.some(w => pxMatch(t.n, w)));
+    return { found, pct: hidden.length ? (seen * 100) / hidden.length : 0, guesses: words.length };
+  }
+
   window.SPEED_TYPES = {
     // Deux recherches Google : laquelle a été la plus recherchée ?
     plus_recherche: {
@@ -335,6 +374,113 @@
             h('div', { class: 'wg-right' }, h('div', { class: 'stage-label', style: 'margin-top:0' }, 'Tes mots'), list)));
         refresh();
         if (endAt - Date.now() <= 0) finish();
+      },
+    },
+    // Pédantix : une page Wikipédia dont tous les mots sont cachés ; on propose des mots pour la révéler et trouver son titre.
+    // Le texte reste côté serveur : chaque mot proposé est vérifié par speed_pedantix (aucune triche possible en fouillant la page).
+    pedantix: {
+      label: 'Pédantix (page cachée, trouver le titre)',
+      fields: [
+        { key: 'answer', label: 'Titre de la page à trouver (ex. : Peine de mort)', kind: 'text' },
+        { key: 'text', label: 'Texte de la page : colle l’introduction de l’article (les paragraphes sont gardés)', kind: 'textarea' },
+        { key: 'minutes', label: 'Durée (à partir du clic sur « Débuter l’épreuve »)', kind: 'select', options: [['15', '15 minutes'], ['10', '10 minutes'], ['20', '20 minutes'], ['30', '30 minutes'], ['0', 'Pas de limite']] },
+        { key: 'small', label: 'Révéler d’office les petits mots (le, la, de, et…)', kind: 'check' },
+      ],
+      prepare(c) {
+        c.tokens = pxTokens(c.text, !!c.small);
+        c.title_tokens = pxTokens(c.answer, false);
+      },
+      validate(c) {
+        if (!c.answer) return 'Indique le titre de la page à trouver.';
+        if (!c.tokens || c.tokens.filter(t => t.n).length < 20) return 'Colle un texte d’au moins 20 mots.';
+      },
+      // Les joueurs ne reçoivent que la forme du texte : longueur des mots cachés, ponctuation, petits mots révélés.
+      publicConfig: c => ({
+        minutes: Number(c.minutes) || 0,
+        tokens: (c.tokens || []).map(t => t.n ? { l: t.w.length } : { t: t.w }),
+        title: (c.title_tokens || []).map(t => t.n ? { l: t.w.length } : { t: t.w }),
+      }),
+      localGuess: (c, words) => pxGuess(c, words),
+      score(c, answer) {
+        const r = pxResult(c, answer);
+        return { score: r.found ? 1000 : Math.round(r.pct * 10), detail: r.found ? `Trouvé · ${r.guesses} essais` : `${r.pct.toFixed(0)} % révélé · ${r.guesses} essais` };
+      },
+      formatAnswer: (c, answer) => (Array.isArray(answer) ? answer : []).join(', '),
+      adminSummary(c) {
+        const n = (c.tokens || []).filter(t => t.n).length;
+        return h('p', { class: 'note' }, `Page : « ${c.answer || '?'} » · ${n} mots cachés`);
+      },
+      render(root, config, submit, memo, ctx) {
+        const toks = config.tokens || [], tit = config.title || [];
+        const limit = (Number(config.minutes) || 0) * 60000;
+        const endAt = limit ? ((ctx && ctx.startedAt) || Date.now()) + limit : 0;
+        const guesses = (memo && memo.get()) || [];   // [mot normalisé, nombre]
+        const textEls = toks.map(t => t.l ? h('span', { class: 'px-h', style: `width:${t.l * 0.62 + 0.3}em`, title: `${t.l} lettre${t.l > 1 ? 's' : ''}` }) : t.t === '\n' ? h('br', {}) : h('span', { class: 'px-t' }, t.t));
+        const titleEls = tit.map(t => t.l ? h('span', { class: 'px-h', style: `width:${t.l * 0.62 + 0.3}em` }) : h('span', { class: 'px-t' }, t.t));
+        const titleRevealed = new Set();
+        let sent = false, busy = false;
+        const box = h('div', { class: 'px' });
+        const timer = h('div', { class: 'wg-timer' });
+        const count = h('div', { class: 'wg-total' });
+        const msg = h('div', { class: 'wg-msg' }, ' ');
+        const list = h('div', { class: 'px-list' });
+        const input = h('input', { type: 'text', class: 'wg-input px-input', placeholder: 'Propose un mot puis Entrée', autocomplete: 'off', spellcheck: 'false' });
+        const say = (text, cls) => { msg.textContent = text; msg.className = 'wg-msg ' + (cls || ''); };
+        const show = (res, fresh) => {
+          textEls.forEach(e => e.classList.remove('px-new'));
+          for (const hits of Object.values(res)) {
+            (hits.text || []).forEach(([i, w]) => { const e = textEls[i]; if (!e) return; e.textContent = w; e.className = 'px-w' + (fresh ? ' px-new' : ''); e.style.width = ''; });
+            (hits.title || []).forEach(([i, w]) => { const e = titleEls[i]; if (!e) return; e.textContent = w; e.className = 'px-w'; e.style.width = ''; titleRevealed.add(i); });
+          }
+        };
+        const drawList = () => {
+          count.textContent = `${guesses.length} essai${guesses.length > 1 ? 's' : ''}`;
+          list.replaceChildren(...guesses.slice().reverse().map(([w, n]) => h('div', { class: 'px-g' + (n ? '' : ' px-zero') }, h('span', {}, w), h('b', {}, String(n)))));
+        };
+        const won = () => tit.every((t, i) => !t.l || titleRevealed.has(i));
+        const finish = why => {
+          if (sent) return; sent = true; clearInterval(tick);
+          box.replaceChildren(h('p', { class: 'duel-q' }, why), h('p', { class: 'muted', style: 'text-align:center' }, 'Envoi…'));
+          submit(guesses.map(g => g[0])).catch(() => { sent = false; box.replaceChildren(h('p', { class: 'duel-q' }, 'L’envoi a échoué.'),
+            h('div', { class: 'actions', style: 'justify-content:center' }, h('button', { class: 'primary', onclick: () => finish(why) }, 'Réessayer'))); });
+        };
+        const propose = async raw => {
+          const w = pxNorm(raw);
+          if (!w || busy || sent) return;
+          if (guesses.some(g => g[0] === w)) return say(`« ${raw.trim()} » : déjà proposé`, 'ko');
+          busy = true;
+          try {
+            const res = await ctx.guess([w]);
+            const hits = res[w] || { text: [], title: [] };
+            const n = (hits.text || []).length + (hits.title || []).length;
+            guesses.push([w, n]); if (memo) memo.set(guesses);
+            show(res, true); drawList();
+            say(n ? `« ${raw.trim()} » : ${n} fois` : `« ${raw.trim()} » : absent`, n ? 'ok' : 'ko');
+            if (won()) setTimeout(() => finish('Bravo, tu as trouvé la page !'), 1200);
+          } catch (e) { say(e.message, 'ko'); }
+          finally { busy = false; }
+        };
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const v = input.value; input.value = ''; propose(v); } });
+        const tick = setInterval(() => {
+          if (!box.isConnected) return clearInterval(tick);
+          if (!endAt) return;
+          const left = endAt - Date.now();
+          if (left <= 0) return finish('Temps écoulé !');
+          const sec = Math.ceil(left / 1000);
+          timer.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+          timer.classList.toggle('low', sec <= 30);
+        }, 250);
+        box.append(
+          h('div', { class: 'wg-top' }, timer, count),
+          h('div', { class: 'px-main' },
+            h('div', { class: 'px-page' }, h('h3', { class: 'px-title' }, titleEls), h('div', { class: 'px-text' }, textEls)),
+            h('div', { class: 'px-side' }, input, msg, list,
+              h('div', { class: 'actions', style: 'justify-content:center' }, h('button', { type: 'button', onclick: () => { if (confirm('Abandonner et envoyer ? Ton score sera la part du texte révélée.')) finish('Envoyé.'); } }, 'Abandonner')))));
+        root.append(box);
+        drawList();
+        if (guesses.length) ctx.guess(guesses.map(g => g[0])).then(res => { show(res, false); if (won()) finish('Bravo, tu as trouvé la page !'); }).catch(e => say(e.message, 'ko'));
+        if (endAt && endAt - Date.now() <= 0) finish('Temps écoulé !');
+        setTimeout(() => input.focus(), 50);
       },
     },
     // Type de test, pour vérifier que tout fonctionne. Les vraies épreuves viendront s'ajouter ici.
