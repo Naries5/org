@@ -348,3 +348,115 @@ button.tile .portrait { transition: transform .15s ease; }
   .topbar { padding: 12px 14px; }
   .panel { border-radius: 20px; min-height: 0; }
 }
+
+/* =====================================================================
+   Page joueur : thème Danganronpa (noir, rose, blanc ; titres penchés)
+   ===================================================================== */
+.player {
+  --dr-pink: #ff1f8f;
+  --dr-pink-dark: #c4006a;
+  --dr-black: #0e0a12;
+  --dr-panel: #1a1320;
+  --dr-title: "Anton", "Archivo", Impact, sans-serif;
+  background: var(--dr-black); color: #fff;
+}
+.player #app { min-height: 100vh; display: flex; flex-direction: column;
+  background:
+    repeating-linear-gradient(-45deg, rgba(255,31,143,.045) 0 14px, transparent 14px 28px),
+    radial-gradient(ellipse at 50% 0%, rgba(255,31,143,.18), transparent 60%),
+    var(--dr-black); }
+.player .muted { color: #b9afc2; }
+
+/* Bannière : l'image Danganronpa bien visible */
+.player .dr-hero { position: relative; background: #000 center 28% / cover no-repeat; min-height: 360px; display: flex; flex-direction: column; justify-content: space-between; border-bottom: 6px solid var(--dr-pink); }
+.player .dr-hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14,10,18,.55) 0%, rgba(14,10,18,0) 30%, rgba(14,10,18,.15) 60%, rgba(14,10,18,.92) 100%); }
+.player .dr-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px; background: repeating-linear-gradient(-45deg, var(--dr-pink) 0 10px, #000 10px 20px); }
+.player .topbar, .player .hero-title { position: relative; z-index: 1; }
+.player .topbar { color: #fff; }
+.player .topbar .link { color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); font-weight: 600; }
+.player .me-chip .me-name { text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+.player .hero-title { text-align: center; padding: 0 16px 26px; }
+.player [data-screen=trial] .dr-hero { min-height: 220px; }
+.player [data-screen=pregame] .dr-hero { min-height: 46vh; }
+
+/* Titres façon Danganronpa : bloc rose penché + texte penché */
+.player .stage-title { display: inline-flex; align-items: stretch; gap: 0; font-family: var(--dr-title); font-weight: 400; text-transform: uppercase; letter-spacing: .02em; font-size: clamp(38px, 6.5vw, 76px); line-height: 1; filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
+.player .stage-title .tf { background: var(--dr-pink); color: #fff; padding: .08em .32em .04em; transform: skewX(-12deg); margin-right: .12em; box-shadow: .08em .08em 0 #000; }
+.player .stage-title .tt { background: #fff; color: #000; padding: .08em .32em .04em; transform: skewX(-12deg); box-shadow: .08em .08em 0 var(--dr-pink); }
+.player .stage-sub { display: inline-block; margin-top: 16px; background: #000; color: #fff; padding: 6px 16px; font-weight: 700; font-size: clamp(15px, 2vw, 20px); transform: skewX(-12deg); border-left: 6px solid var(--dr-pink); }
+
+.player .stage { max-width: none; padding: 34px 16px 30px; flex: 1; }
+.player .stage-body { margin-top: 0; }
+.player .stage-text { color: #eee6f2; }
+.player .stage-label { font-family: var(--dr-title); text-transform: uppercase; letter-spacing: .08em; font-size: 22px; color: var(--dr-pink); }
+.player .stage-soon { color: #fff; font-family: var(--dr-title); font-weight: 400; text-transform: uppercase; text-shadow: 6px 6px 0 var(--dr-pink); }
+.player .stage-notice { background: var(--dr-pink); color: #fff; transform: skewX(-12deg); border-radius: 0; margin: 0 0 22px; }
+.player .stage-foot { color: #b9afc2; }
+.player .stage-foot a, .player .stage-foot .link { color: #d9cfe2; }
+
+/* Décompte */
+.player .cd-unit b { color: #fff; font-family: var(--dr-title); font-weight: 400; text-shadow: 6px 6px 0 var(--dr-pink); font-size: clamp(64px, 12vw, 140px); }
+.player .cd-unit span { color: var(--dr-pink); font-weight: 700; }
+.player .big-timer { color: #fff; font-family: var(--dr-title); font-weight: 400; text-shadow: 8px 8px 0 var(--dr-pink); }
+
+/* Tuiles */
+.player .tile .portrait { border-radius: 6px; border: 4px solid #fff; box-shadow: 8px 8px 0 var(--dr-pink); }
+.player .tile-n { color: #fff; font-family: var(--dr-title); font-weight: 400; text-transform: uppercase; letter-spacing: .04em; font-size: 18px; }
+.player .tile-c { color: #b9afc2; }
+.player button.tile:hover .portrait, .player button.tile:focus-visible .portrait { outline: none; border-color: var(--dr-pink); box-shadow: 8px 8px 0 #fff; transform: translateY(-4px) rotate(-1.5deg); }
+.player .tile.out .portrait { border-color: #6d6474; box-shadow: 8px 8px 0 #3a3140; }
+.player .tile.out .tile-n { color: #8d8396; }
+
+/* Épreuve : grand panneau, c'est le cœur du jeu */
+.player .panel { width: min(96vw, 1400px); min-height: calc(100vh - 330px); background: #fff; color: var(--ink); border: 5px solid #000; border-radius: 6px; box-shadow: 14px 14px 0 var(--dr-pink); padding: clamp(20px, 3.5vw, 48px); }
+.player .panel .muted { color: var(--muted); }
+.player .panel-title { font-family: var(--dr-title); font-weight: 400; text-transform: uppercase; font-size: clamp(28px, 3.5vw, 42px); letter-spacing: .02em; }
+.player .panel .prompt { font-size: clamp(18px, 2vw, 24px); }
+.player .panel .trial-form { max-width: 760px; }
+.player .panel .trial-form input { font-size: 20px; padding: 14px 16px; border: 3px solid #000; border-radius: 4px; }
+.player .panel .trial-form button { font-size: 18px; padding: 14px 22px; border-radius: 4px; }
+.player .panel.empty p { font-family: var(--dr-title); text-transform: uppercase; font-size: clamp(22px, 3vw, 34px); color: #000; letter-spacing: .03em; }
+
+/* Dépouillement */
+.player .reveal-stage { grid-template-columns: 260px 1fr 260px; max-width: 1500px; }
+.player .tally-col { background: #fff; color: #000; border: 4px solid #000; box-shadow: 8px 8px 0 var(--dr-pink); padding: 14px 16px; transform: skewX(-4deg); }
+.player .tally-title { font-family: var(--dr-title); font-weight: 400; text-transform: uppercase; font-size: 26px; }
+.player .tally-row { border-color: #e7e1ea; }
+.player .tally-row b { color: var(--dr-pink-dark); }
+.player .ballot-big { max-width: 860px; border: 5px solid #000; border-radius: 6px; box-shadow: 14px 14px 0 var(--dr-pink); }
+.player .ballot-for { color: #d9cfe2; }
+.player .vote-count { font-family: var(--dr-title); text-transform: uppercase; font-size: clamp(30px, 4vw, 44px); color: #fff; text-shadow: 4px 4px 0 var(--dr-pink); }
+.player .thumb { background: #fff; color: #000; border: 2px solid #000; border-radius: 3px; }
+.player .thumb.on { background: var(--dr-pink); color: #fff; }
+
+/* Badges et liste des participants sur fond sombre */
+.player .roster-box { background: var(--dr-panel); border: 2px solid #2e2436; border-radius: 6px; }
+.player .team-title { color: #fff; }
+.player .myrank .big { color: #000; }
+.player table { color: var(--ink); }
+
+@media (max-width: 760px) {
+  .player .dr-hero { min-height: 250px; }
+  .player [data-screen=trial] .dr-hero { min-height: 170px; }
+  .player [data-screen=pregame] .dr-hero { min-height: 36vh; }
+  .player .panel { min-height: calc(100vh - 260px); box-shadow: 8px 8px 0 var(--dr-pink); border-width: 4px; }
+  .player .reveal-stage { grid-template-columns: 1fr; }
+  .player .tally-col { transform: none; }
+  .player .tile .portrait { box-shadow: 5px 5px 0 var(--dr-pink); border-width: 3px; }
+}
+.player .login-card { border: 5px solid #000; border-radius: 6px; box-shadow: 12px 12px 0 #ff1f8f; color: var(--ink); }
+.player .login-card h1 { font-family: "Anton", "Archivo", Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 40px; letter-spacing: .02em; }
+.player .login-card input { border: 3px solid #000; border-radius: 4px; }
+.player .login-card button { border-radius: 4px; background: #ff1f8f; border-color: #000; border-width: 3px; font-weight: 700; }
+.player .hero-title { display: flex; flex-direction: column; align-items: center; }
+.player .stage-sub { margin-top: 14px; }
+.player .dr-hero { min-height: 300px; }
+.player [data-screen=trial] .dr-hero { min-height: 210px; }
+.player [data-screen=pregame] .dr-hero { min-height: 44vh; }
+.player .tally-col { box-shadow: 6px 6px 0 var(--dr-pink); }
+@media (max-width: 760px) {
+  .player .dr-hero { min-height: 230px; }
+  .player [data-screen=trial] .dr-hero { min-height: 160px; }
+  .player [data-screen=pregame] .dr-hero { min-height: 34vh; }
+  .player .stage-sub { font-size: 14px; }
+}

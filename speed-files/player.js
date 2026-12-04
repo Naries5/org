@@ -90,10 +90,12 @@ function buildView() {
     body: h('div', { class: 'stage-body' }),
     roster: h('div', {}),
   };
-  app.replaceChildren(
-    h('div', { class: 'stage-bg', style: `background-image:url(${BG})`, 'aria-hidden': 'true' }),
+  view.hero = h('section', { class: 'dr-hero', style: `background-image:url(${BG})` },
     h('header', { class: 'topbar' }, view.me, h('button', { class: 'link', onclick: logout }, 'Se déconnecter')),
-    h('main', { class: 'stage' }, view.title, view.sub, view.notice, view.body),
+    h('div', { class: 'hero-title' }, view.title, view.sub));
+  app.replaceChildren(
+    view.hero,
+    h('main', { class: 'stage' }, view.notice, view.body),
     h('footer', { class: 'stage-foot' }, view.roster, h('a', { href: '/' }, 'ORG-Central')),
   );
 }
@@ -104,7 +106,10 @@ function render(s) {
   offset = Date.parse(s.now) - Date.now();
   const scr = screenOf(s);
   document.title = scr.title.replace(' - ', ' · ') + ' · Speed';
-  view.title.textContent = scr.title;
+  // Titre façon Danganronpa : « F16 » dans un bloc rose, puis le nom de l'étape.
+  const m = /^(F\d+) - (.+)$/.exec(scr.title);
+  view.title.replaceChildren(...(m ? [h('span', { class: 'tf' }, m[1]), h('span', { class: 'tt' }, m[2])] : [h('span', { class: 'tt' }, scr.title)]));
+  app.dataset.screen = scr.screen || '';
   view.sub.textContent = scr.sub || '';
   view.sub.hidden = !scr.sub;
   const out = s.me.status === 'eliminated';
@@ -153,16 +158,16 @@ function screenOf(s) {
   switch (ph) {
     case 'pregame': return {
       key: `pre:${s.starts_at}:${s.me.character}:${s.me.character_v}:${s.me.photo_v}`,
-      title: s.title, sub: 'La speed n’a pas encore commencé.', build: () => pregameScreen(s),
+      screen: 'pregame', title: s.title, sub: 'La speed n’a pas encore commencé.', build: () => pregameScreen(s),
     };
     case 'immunity': return {
       key: 'imm:' + (s.immune_list || []).map(p => p.id + p.character_v).join(','),
-      title: `${F} - Immunités`, sub: s.me.immune ? 'Tu es immunisé(e) pour ce conseil !' : 'Ces joueurs ne peuvent pas être éliminés à ce conseil.',
+      screen: 'immunity', title: `${F} - Immunités`, sub: s.me.immune ? 'Tu es immunisé(e) pour ce conseil !' : 'Ces joueurs ne peuvent pas être éliminés à ce conseil.',
       build: () => tilesOrEmpty(s.immune_list, 'Personne n’est immunisé à ce conseil.'),
     };
     case 'talk': return {
       key: 'talk:' + s.ends_at,
-      title: `${F} - Temps de parole`, sub: 'Rendez-vous sur Discord pour discuter avant le conseil !',
+      screen: 'talk', title: `${F} - Temps de parole`, sub: 'Rendez-vous sur Discord pour discuter avant le conseil !',
       build: () => h('div', { class: 'big-timer huge', 'data-ends': s.ends_at || '' }, s.ends_at ? formatLeft(Date.parse(s.ends_at) - (Date.now() + offset)) : '—'),
     };
     case 'vote': return voteScreen(s, F);
@@ -186,7 +191,7 @@ function pregameScreen(s) {
 function trialScreen(s, F) {
   const t = s.trial, r = s.results;
   const key = `trial:${t ? t.id + ':' + t.submitted : ''}:${r ? r.id + ':' + (r.rows || []).length : ''}:${s.revealed}:${s.me.status}`;
-  return { key, title: `${F} - Épreuve`, sub: '', build: () => {
+  return { key, screen: 'trial', title: `${F} - Épreuve`, sub: '', build: () => {
     const panel = h('section', { class: 'panel' });
     if (t && !t.submitted && s.me.status !== 'eliminated') {
       const type = window.SPEED_TYPES[t.type];
@@ -244,11 +249,11 @@ function voteScreen(s, F) {
   const v = s.vote;
   const out = s.me.status === 'eliminated' || !v;
   const key = `vote:${s.round}:${out}:${v ? v.voted + ':' + v.candidates.map(p => p.id).join(',') : ''}`;
-  if (out) return { key, title: `${F} - Conseil`, sub: 'Le conseil est en train de voter…', build: () => [] };
-  if (v.voted) return { key, title: `${F} - Conseil`, sub: 'Ton bulletin est dans l’urne.', build: () => [
+  if (out) return { key, screen: 'vote', title: `${F} - Conseil`, sub: 'Le conseil est en train de voter…', build: () => [] };
+  if (v.voted) return { key, screen: 'vote', title: `${F} - Conseil`, sub: 'Ton bulletin est dans l’urne.', build: () => [
     v.target ? h('div', { class: 'stage-label' }, 'Tu as voté contre') : null, v.target ? tile(v.target, { big: true }) : null,
     h('p', { class: 'muted' }, 'Attends le dépouillement.')] };
-  return { key, title: `${F} - Conseil`, sub: 'Choisis le joueur que tu souhaites éliminer !',
+  return { key, screen: 'vote', title: `${F} - Conseil`, sub: 'Choisis le joueur que tu souhaites éliminer !',
     build: () => v.candidates.length
       ? h('div', { class: 'tiles' }, v.candidates.map(p => tile(p, { onclick: () => openBallot(s, p) })))
       : h('p', { class: 'muted' }, 'Aucun joueur ne peut recevoir de vote.') };
@@ -257,7 +262,7 @@ function voteScreen(s, F) {
 function revealScreen(s, F) {
   const r = s.reveal || { ballots: [], total: 0 };
   const key = `rev:${s.round}:${r.ballots.length}:${r.total}:${pickedBallot}`;
-  return { key, title: `${F} - Conseil`, sub: 'Dépouillement', build: () => revealBody(r) };
+  return { key, screen: 'reveal', title: `${F} - Conseil`, sub: 'Dépouillement', build: () => revealBody(r) };
 }
 
 function revealBody(r) {
@@ -288,7 +293,7 @@ function revealBody(r) {
 function resultScreen(s) {
   const list = s.eliminated_now || [];
   const F = 'F' + (s.alive + list.length);
-  return { key: 'res:' + list.map(p => p.id).join(','), title: `${F} - Conseil`, sub: 'Résultat',
+  return { key: 'res:' + list.map(p => p.id).join(','), screen: 'result', title: `${F} - Conseil`, sub: 'Résultat',
     build: () => list.length
       ? [h('div', { class: 'tiles' }, list.map(p => tile(p, { out: true, big: true }))),
          h('p', { class: 'stage-text' }, list.map(nameOf).join(' et ') + (list.length > 1 ? ' ont été éliminés.' : ' a été éliminé(e).'))]
