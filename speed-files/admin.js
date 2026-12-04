@@ -223,8 +223,7 @@ function render() {
   $('#cast-badge').className = 'badge' + (allShown ? ' published' : '');
   $('#players-count').textContent = `Inscrits — ${state.players.length} / ${ev().size || 16}`;
   document.title = `F${f} · Admin speed`;
-  renderTrials();
-  if (!$('[data-panel=tester]').hidden && typeof renderTestList === 'function') renderTestList();
+  if (typeof renderProgramme === 'function') renderProgramme();
   renderPlayers();
   if (window.renderFlow) renderFlow();
 }
@@ -235,12 +234,11 @@ function showTab(name) {
   document.querySelectorAll('.tabs [data-tab]').forEach(b => { b.classList.toggle('active', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('.tab[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
   store.set('localStorage', TAB_KEY, name);
-  if (name === 'programme' && typeof buildProgramme === 'function' && eventId) buildProgramme(); // liste des épreuves à jour
-  if (name === 'tester' && eventId && typeof renderTestList === 'function') renderTestList();
+  if (name === 'programme' && eventId && typeof renderProgramme === 'function') renderProgramme();
   if (name === 'reglages' && typeof vocabStatus === 'function') vocabStatus();
 }
 document.querySelectorAll('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-showTab(['joueurs', 'epreuves', 'programme', 'tester', 'reglages', 'direct'].includes(store.get('localStorage', TAB_KEY)) ? store.get('localStorage', TAB_KEY) : 'joueurs');
+{ const saved = store.get('localStorage', TAB_KEY); showTab(['epreuves', 'tester'].includes(saved) ? 'programme' : ['joueurs', 'programme', 'reglages', 'direct'].includes(saved) ? saved : 'joueurs'); }
 
 const setStatus = (p, status) => () => must(sb.from('speed_players').update(status === 'eliminated' ? { status, immune: false, extra_votes: 0 } : { status }).eq('id', p.id));
 
@@ -315,31 +313,6 @@ $('#council-reset').addEventListener('click', () => {
     'Retirer toutes les immunités et tous les votes en plus ?');
 });
 
-// Épreuves rangées par tour : chaque tour a son épreuve (créée directement depuis le tour).
-function renderTrials() {
-  const list = tours();
-  const linked = new Set(list.map(t => t.trial_id).filter(Boolean));
-  const out = [];
-  list.forEach(t => {
-    const head = h('div', { class: 'tour-head' }, h('span', { class: 'tour-f' }, t.label || `Tour ${t.n}`), h('span', {}, t.theme || ''), t.trial ? h('span', { class: 'muted small' }, t.trial) : null);
-    if (t.block === 'FTC') return out.push(head, h('p', { class: 'muted small', style: 'margin:0 0 14px' }, 'FTC sur Discord, pas d’épreuve.'));
-    const tr = t.trial_id && state.trials.find(x => x.id === t.trial_id);
-    out.push(head, tr ? trialCard(tr) : h('section', { class: 'card tour-empty' },
-      h('span', { class: 'muted' }, 'Pas encore d’épreuve.'),
-      h('button', { class: 'primary', onclick: () => newTrialFor(t) }, `+ Créer l’épreuve du ${t.label || 'tour ' + t.n}`)));
-  });
-  const orphans = state.trials.filter(x => !linked.has(x.id));
-  if (orphans.length) {
-    out.push(h('div', { class: 'tour-head' }, h('span', { class: 'tour-f' }, 'Hors programme'), h('span', {}, 'Épreuves rattachées à aucun tour')));
-    orphans.forEach(x => {
-      const sel = h('select', {}, h('option', { value: '' }, 'Rattacher au tour…'), list.filter(t => t.block !== 'FTC').map(t => h('option', { value: String(t.n) }, `${t.label} · ${t.theme || ''}`)));
-      sel.addEventListener('change', () => sel.value && act(() => setTourTrial(Number(sel.value), x.id)));
-      const card = trialCard(x); card.querySelector('.actions').append(sel); out.push(card);
-    });
-  }
-  $('#trials').replaceChildren(...out);
-}
-
 // Rattache une épreuve à un tour (et la retire des autres tours)
 async function setTourTrial(n, trialId) {
   const rows = tours().map(t => ({ ...t, trial_id: t.trial_id === trialId ? null : (t.trial_id || null) }));
@@ -348,28 +321,18 @@ async function setTourTrial(n, trialId) {
   await loadEvents();
 }
 
-function newTrialFor(t) {
-  resetTrialForm();
-  creatingForTour = t.n;
-  $('#t-title').value = t.theme || '';
-  $('#trial-form button[type=submit]').textContent = `Créer l’épreuve du ${t.label}`;
-  $('#trial-new summary').firstChild.textContent = `Nouvelle épreuve · ${t.label}${t.theme ? ' · ' + t.theme : ''}`;
-  $('#trial-new').open = true;
-  $('#trial-new').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function trialCard(t) {
+// opts.live : version « En direct » (sans Modifier / Tester / Supprimer / Remettre à zéro)
+function trialCard(t, opts = {}) {
   const type = TYPES[t.type];
   const run = (action, results) => () => must(sb.rpc('speed_trial_action', { p_trial: t.id, p_action: action, p_results: results ?? null }));
   const rank = t.status === 'draft' ? null : ranking(t);
   const answered = rank ? rank.filter(r => r.submitted).length : 0;
   const buttons = [];
   if (t.status === 'draft') buttons.push(h('button', { class: 'accent', onclick: () => act(async () => { await run('launch')(); await must(sb.rpc('speed_set_phase', { p_event: eventId, p_phase: 'trial' })); }, `Lancer « ${t.title} » pour les ${alive().length} joueurs en vie ? Le déroulé passe sur « Épreuve ».`) }, 'Lancer l’épreuve'));
-  if (t.status === 'live') buttons.push(h('button', { class: 'primary', onclick: () => act(run('close'), 'Terminer l’épreuve ? Plus personne ne pourra répondre.') }, 'Terminer l’épreuve'));
+  if (t.status === 'live' && !opts.live) buttons.push(h('button', { class: 'primary', onclick: () => act(run('close'), 'Terminer l’épreuve ? Plus personne ne pourra répondre.') }, 'Terminer l’épreuve'));
   if (t.status === 'closed') buttons.push(h('button', { class: 'accent', onclick: () => act(run('publish', publicRows(rank))) }, 'Publier le classement'));
   if (t.status === 'published') buttons.push(h('button', { onclick: () => act(run('unpublish')) }, 'Masquer le classement'));
-  if (t.status === 'draft') buttons.push(h('button', { onclick: () => editTrial(t) }, 'Modifier'));
-  buttons.push(h('button', { onclick: () => testTrial(t) }, '▶ Tester'));
+
   if (t.status === 'draft' || t.status === 'live') { const vb = videoButton(t); if (vb) buttons.push(vb); }
   if (t.status === 'closed' || t.status === 'published') {
     const winners = winnersOf(rank);
@@ -378,21 +341,20 @@ function trialCard(t) {
       flash('Immunité donnée : ' + winners.map(p => p.name).join(', '));
     }, `Donner l’immunité à ${winners.map(p => p.name).join(', ')} ?`) }, `🛡 Immuniser les gagnants (${winners.map(p => p.name).join(', ') || '—'})`));
   }
-  if (t.status !== 'draft') buttons.push(h('button', { onclick: () => act(run('reset'), 'Remettre en brouillon ? Toutes les réponses seront effacées.') }, 'Remettre à zéro'));
-  buttons.push(h('button', { class: 'danger', onclick: () => act(() => must(sb.from('speed_trials').delete().eq('id', t.id)), `Supprimer « ${t.title} » et ses réponses ?`) }, 'Supprimer'));
+  if (t.status !== 'draft' && !opts.live) buttons.push(h('button', { onclick: () => act(run('reset'), 'Remettre en brouillon ? Toutes les réponses seront effacées.') }, 'Remettre à zéro (rejouable)'));
 
   return h('section', { class: 'card' + (t.status === 'live' ? ' live' : '') },
     h('div', { class: 'card-head' },
       h('h3', {}, t.title),
       h('span', { class: `badge ${t.status}` }, STATUS[t.status] + (rank ? ` · ${answered}/${t.participants.length} réponses` : '')),
     ),
-    h('p', { class: 'tag' }, type ? type.label : t.type, (() => { const tr = (ev().tours || []).find(x => x.trial_id === t.id); return tr ? ` · prévue au tour ${tr.n} (${tr.label})` : ' · pas encore prévue dans le Programme'; })()),
-    type && type.adminSummary ? type.adminSummary(t.config || {}) : null,
+    h('p', { class: 'tag' }, type ? type.label : t.type),
+    type && type.adminSummary && !opts.live ? type.adminSummary(t.config || {}) : null,
     t.type === 'pedantix' && state.vocab != null && state.vocab < 60000 ? h('p', { class: 'error' }, state.vocab < 0
       ? 'Mots proches désactivés : lance update-50 puis update-51 (fichiers SQL) dans Supabase.'
       : `Mots proches désactivés : vocabulaire non installé (${state.vocab} / 60 000). Va dans Réglages → « Installer le vocabulaire ».`) : null,
-    rank ? rankingTable(rank, t) : null,
-    h('div', { class: 'actions' }, buttons),
+    rank ? rankingTable(rank, t, opts) : null,
+    buttons.length ? h('div', { class: 'actions' }, buttons) : null,
   );
 }
 
@@ -410,7 +372,8 @@ function answerText(t, answer) {
   return typeof answer === 'string' ? answer : JSON.stringify(answer);
 }
 
-function rankingTable(rank, t) {
+// opts.live : sans les boutons Immuniser / Éliminer par joueur (gérés à gauche et au conseil)
+function rankingTable(rank, t, opts = {}) {
   return h('table', { style: 'margin-top:12px' },
     h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Joueur'), h('th', {}, 'Réponse'), h('th', {}, 'Résultat'), h('th', { class: 'r' }, 'Temps'), h('th', {}))),
     h('tbody', {}, rank.flatMap((r, i) => {
@@ -424,7 +387,7 @@ function rankingTable(rank, t) {
         h('td', { class: 'small' }, r.submitted ? answerText(t, r.answer) : h('span', { class: 'muted' }, 'pas encore répondu')),
         h('td', { class: 'small ' + (r.score > 0 ? 'ok' : 'ko') }, r.detail ?? ''),
         h('td', { class: 'r small' }, formatTime(r.timeMs)),
-        h('td', { class: 'r' }, isAlive
+        h('td', { class: 'r' }, opts.live ? (p && p.immune ? '🛡' : '') : isAlive
           ? h('span', { class: 'row', style: 'justify-content:flex-end;gap:4px' },
               h('button', { class: 'small' + (p.immune ? ' on' : ''), onclick: () => act(update(p, { immune: !p.immune })) }, p.immune ? 'Immunisé ✓' : 'Immuniser'),
               h('button', { class: 'small danger', onclick: () => act(setStatus(p, 'eliminated'), `Éliminer ${p.name} ?`) }, 'Éliminer'))
@@ -731,8 +694,6 @@ function fillTypes() {
   $('#t-type').replaceChildren(...Object.entries(TYPES).map(([key, t]) => h('option', { value: key }, t.label)));
   renderTypeFields();
 }
-let editingTrialId = null; // épreuve en brouillon en cours de modification
-let creatingForTour = null; // tour auquel rattacher l'épreuve en cours de création
 function renderTypeFields(values) {
   const type = TYPES[$('#t-type').value];
   const v = values || {};
@@ -748,52 +709,4 @@ function renderTypeFields(values) {
   }));
   if (type && type.adminForm) type.adminForm($('#t-fields'));
 }
-function resetTrialForm() {
-  editingTrialId = null; creatingForTour = null;
-  $('#trial-form').reset();
-  renderTypeFields();
-  $('#trial-form button[type=submit]').textContent = 'Créer (brouillon)';
-  $('#trial-new summary').firstChild.textContent = '+ Nouvelle épreuve';
-}
-// Modifier une épreuve encore en brouillon (ex. ajouter la vidéo plus tard).
-function editTrial(t) {
-  showTab('epreuves');
-  editingTrialId = t.id;
-  $('#t-type').value = t.type;
-  $('#t-title').value = t.title;
-  renderTypeFields(t.config);
-  $('#trial-form button[type=submit]').textContent = 'Enregistrer les modifications';
-  $('#trial-new summary').firstChild.textContent = 'Modifier « ' + t.title + ' »';
-  $('#trial-new').open = true;
-  $('#trial-new').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-$('#t-type').addEventListener('change', () => renderTypeFields());
-$('#trial-form').addEventListener('submit', async e => {
-  e.preventDefault();
-  const key = $('#t-type').value;
-  const type = TYPES[key];
-  const config = {};
-  for (const el of $('#t-fields').querySelectorAll('[data-key]')) {
-    config[el.dataset.key] = el.dataset.kind === 'lines' ? el.value.split('\n').map(s => s.trim()).filter(Boolean)
-      : el.dataset.kind === 'check' ? el.checked
-      : el.value.trim();
-  }
-  if (type.prepare) {
-    const btn = $('#trial-form button[type=submit]'); btn.disabled = true; flash('Préparation de l’épreuve…');
-    try { await type.prepare(config); } catch (err) { return showErr(err); } finally { btn.disabled = false; }
-  }
-  const msg = type.validate ? type.validate(config) : null;
-  if (msg) return showErr(new Error(msg));
-  // Les joueurs reçoivent la version publique + les règles et la vidéo
-  const row = { title: $('#t-title').value.trim().slice(0, 120), type: key, config,
-    public_config: { ...type.publicConfig(config), rules: config.rules || '', video: config.video || '' } };
-  const forTour = creatingForTour;
-  const ok = await act(async () => {
-    if (editingTrialId) return must(sb.from('speed_trials').update(row).eq('id', editingTrialId));
-    const created = await must(sb.from('speed_trials').insert({ event_id: eventId, ...row }).select().single());
-    if (forTour && created) await setTourTrial(forTour, created.id);
-  });
-  if (ok) { flash(editingTrialId ? 'Épreuve modifiée ✓' : 'Épreuve créée ✓'); resetTrialForm(); $('#trial-new').open = false; }
-});
-
 boot().catch(e => gate('Erreur : ' + e.message));

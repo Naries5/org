@@ -210,6 +210,7 @@
   window.SPEED_TYPES = {
     // Deux recherches Google : laquelle a été la plus recherchée ?
     plus_recherche: {
+      short: 'Duel Google',
       label: 'Duel de recherches Google (la plus / la moins populaire)',
       fields: [
         { key: 'question', label: 'Question affichée aux joueurs', kind: 'text', value: 'Quelle recherche est la MOINS populaire sur Google ?' },
@@ -294,6 +295,7 @@
     },
     // Grille de lettres : relier des lettres voisines pour former le plus de mots possible en un temps limité.
     grille_mots: {
+      short: 'Boggle',
       label: 'Grille de mots (lettres voisines, façon Boggle)',
       needsDict: true,
       fields: [
@@ -440,6 +442,7 @@
     // Pédantix : une page Wikipédia dont tous les mots sont cachés ; on propose des mots pour la révéler et trouver son titre.
     // Le texte reste côté serveur : chaque mot proposé est vérifié par speed_pedantix (aucune triche possible en fouillant la page).
     pedantix: {
+      short: 'Pédantix',
       label: 'Pédantix (page cachée, trouver le titre)',
       fields: [
         { key: 'answer', label: 'Titre de la page à trouver (ex. : Peine de mort)', kind: 'text' },
@@ -575,6 +578,7 @@
     },
     // Type de test, pour vérifier que tout fonctionne. Les vraies épreuves viendront s'ajouter ici.
     question: {
+      short: 'Question',
       label: 'Question simple (test)',
       fields: [
         { key: 'prompt', label: 'Énoncé', kind: 'textarea' },

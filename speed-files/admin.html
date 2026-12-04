@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=25">
+  <link rel="stylesheet" href="/speed-files/style.css?v=26">
 </head>
 <body class="admin">
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
@@ -55,14 +55,11 @@
         <span class="badge" id="cast-badge"></span>
       </section>
       <nav class="tabs" role="tablist">
-        <span class="tab-group">Préparation</span>
         <button type="button" role="tab" data-tab="joueurs">Joueurs</button>
-        <button type="button" role="tab" data-tab="epreuves">Épreuves</button>
         <button type="button" role="tab" data-tab="programme">Programme</button>
-        <button type="button" role="tab" data-tab="tester">Tester</button>
-        <button type="button" role="tab" data-tab="reglages">Réglages</button>
-        <span class="tab-sep"></span>
         <button type="button" role="tab" data-tab="direct" class="live-tab"><span class="live-dot"></span>En direct</button>
+        <span class="tab-sep"></span>
+        <button type="button" role="tab" data-tab="reglages" title="Réglages">⚙ Réglages</button>
       </nav>
       <p class="error" id="err"></p>
 
@@ -135,32 +132,6 @@
 
       </div>
 
-      <div class="tab" data-panel="epreuves" hidden>
-      <!-- Épreuves -->
-      <div id="trials"></div>
-      <details class="card" id="trial-new">
-        <summary><strong>+ Nouvelle épreuve</strong></summary>
-        <form id="trial-form">
-          <div class="grid2">
-            <div><label for="t-title">Titre</label><input id="t-title" type="text" required maxlength="120"></div>
-            <div><label for="t-type">Type</label><select id="t-type"></select></div>
-          </div>
-          <div id="t-fields"></div>
-          <div class="actions"><button class="primary" type="submit">Créer (brouillon)</button></div>
-        </form>
-      </details>
-
-      </div>
-
-      <div class="tab" data-panel="tester" hidden>
-      <section class="card">
-        <div class="card-title">Tester les épreuves</div>
-        <p class="note">Joue une épreuve exactement comme un joueur. Rien n’est enregistré et les joueurs ne voient rien.</p>
-        <div id="test-list"></div>
-      </section>
-      <div id="test-stage"></div>
-      </div>
-
       <div class="tab" data-panel="direct" hidden>
         <div class="live-grid">
           <aside class="live-left">
@@ -199,11 +170,49 @@
       </div>
 
       <div class="tab" data-panel="programme" hidden>
-        <section class="card">
-          <div class="card-title"><span>Programme des tours</span></div>
-          <p class="note" style="margin-bottom:12px">Blocs V1, V2, Merge, FTC ; thèmes et épreuves. Le mélange s’ajoute au premier tour de chaque nouveau bloc d’équipes ; au premier tour du Merge, les équipes sont retirées. Les joueurs ne voient ni le tour ni le thème.</p>
-          <div id="prog-rows"></div>
-        </section>
+        <!-- Liste des tours -->
+        <div id="prog-list"></div>
+
+        <!-- Un tour et son épreuve -->
+        <div id="prog-edit" hidden>
+          <button type="button" class="link back-link" data-back>← Retour au programme</button>
+          <h2 class="edit-head" id="pe-head"></h2>
+          <section class="card">
+            <div class="card-title">Le tour</div>
+            <div class="grid3">
+              <div><label for="pe-label">Places (ex. F9, F16 - F15)</label><input id="pe-label" type="text" maxlength="30"></div>
+              <div><label for="pe-block">Phase</label><select id="pe-block"><option>V1</option><option>V2</option><option>Merge</option><option>FTC</option></select></div>
+              <div><label for="pe-theme">Thème</label><input id="pe-theme" type="text" maxlength="120"></div>
+            </div>
+            <label for="pe-notes">Notes pour toi (facultatif)</label>
+            <textarea id="pe-notes" rows="2"></textarea>
+            <p class="note">Les joueurs ne voient ni le tour ni le thème.</p>
+          </section>
+          <section class="card" id="pe-trial">
+            <div class="card-title">L’épreuve</div>
+            <div id="pe-played"></div>
+            <form id="trial-form">
+              <div class="grid2">
+                <div><label for="t-title">Titre (vu par les joueurs)</label><input id="t-title" type="text" maxlength="120"></div>
+                <div><label for="t-type">Type d’épreuve</label><select id="t-type"></select></div>
+              </div>
+              <div id="t-fields"></div>
+            </form>
+          </section>
+          <div class="actions edit-actions">
+            <button type="button" class="accent" id="pe-save">Enregistrer</button>
+            <button type="button" id="pe-test">▶ Tester</button>
+            <span style="flex:1"></span>
+            <button type="button" class="danger" id="pe-del-trial">Supprimer l’épreuve</button>
+            <button type="button" class="danger" id="pe-del-tour">Retirer ce tour</button>
+          </div>
+        </div>
+
+        <!-- Tester une épreuve -->
+        <div id="prog-test" hidden>
+          <button type="button" class="link back-link" data-back>← Retour au programme</button>
+          <div id="test-stage"></div>
+        </div>
       </div>
 
       <div class="tab" data-panel="reglages" hidden>
@@ -268,10 +277,11 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=25"></script>
-  <script src="/speed-files/types.js?v=25"></script>
-  <script src="/speed-files/admin.js?v=25"></script>
-  <script src="/speed-files/admin-flow.js?v=25"></script>
-  <script src="/speed-files/admin-test.js?v=25"></script>
+  <script src="/speed-files/common.js?v=26"></script>
+  <script src="/speed-files/types.js?v=26"></script>
+  <script src="/speed-files/admin.js?v=26"></script>
+  <script src="/speed-files/admin-flow.js?v=26"></script>
+  <script src="/speed-files/admin-test.js?v=26"></script>
+  <script src="/speed-files/admin-programme.js?v=26"></script>
 </body>
 </html>

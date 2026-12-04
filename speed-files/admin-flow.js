@@ -4,7 +4,7 @@ const FLOW_HINTS = {
   shuffle: 'Lance le mélange : les équipes sont tirées au sort et apparaissent joueur par joueur chez tout le monde, avec une petite animation.',
   ftc: 'Les joueurs voient « FTC » : la finale se passe sur Discord.',
   pregame: 'Le décompte, puis « La speed va commencer incessamment sous peu » quand il arrive à 0.',
-  trial: 'Les joueurs voient l’épreuve en cours, puis le classement quand tu le publies (menu Épreuves).',
+  trial: 'Chaque joueur démarre l’épreuve quand il veut (son chrono part à son clic). Quand tout le monde a fini, termine l’épreuve : le classement est publié.',
   immunity: 'Les joueurs voient qui est immunisé. Donne les immunités dans le menu Joueurs.',
   talk: 'Les joueurs voient un compte à rebours : temps de parole sur Discord.',
   vote: 'Chaque joueur en vie choisit un joueur de son conseil et écrit son nom sur le bulletin.',
@@ -35,7 +35,6 @@ const tours = () => (ev().tours && ev().tours.length ? ev().tours : DEFAULT_TOUR
 const tourOf = n => tours().find(t => t.n === n);
 
 function buildFlow() {
-  buildProgramme();
   buildPreview();
   flowBuilt = true;
 }
@@ -239,31 +238,6 @@ function flowShuffle() {
 }
 
 // Programme des tours (prérempli avec le déroulé de la saison).
-function buildProgramme() {
-  const box = $('#prog-rows');
-  const rows = tours().map(t => ({ ...t }));
-  const draw = () => box.replaceChildren(h('table', { class: 'prog' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Tour'), h('th', {}, 'Bloc'), h('th', {}, 'F'), h('th', {}, 'Thème'), h('th', {}, 'Épreuve prévue'), h('th', {}, 'Notes'), h('th', {}))),
-    h('tbody', {}, rows.map((t, i) => h('tr', {},
-      h('td', { class: 'num' }, String(i + 1)),
-      h('td', {}, h('select', { onchange: e => { t.block = e.target.value; } }, ['V1', 'V2', 'Merge', 'FTC'].map(b => h('option', { value: b, selected: t.block === b }, b)))),
-      h('td', {}, h('input', { type: 'text', value: t.label || '', oninput: e => { t.label = e.target.value; } })),
-      h('td', {}, h('input', { type: 'text', value: t.theme || '', oninput: e => { t.theme = e.target.value; } })),
-      h('td', {}, h('select', { onchange: e => { t.trial_id = e.target.value || null; } },
-        h('option', { value: '' }, t.block === 'FTC' ? '— (FTC)' : '— à choisir —'),
-        state.trials.map(x => h('option', { value: x.id, selected: t.trial_id === x.id }, x.title + (x.status !== 'draft' ? ' (déjà jouée)' : ''))))),
-      h('td', {}, h('textarea', { rows: '2', oninput: e => { t.trial = e.target.value; } }, t.trial || '')),
-      h('td', {}, h('button', { class: 'link small', title: 'Retirer ce tour', onclick: () => { rows.splice(i, 1); draw(); } }, '✕')))))),
-    h('div', { class: 'actions' },
-      h('button', { onclick: () => { rows.push({ block: (rows[rows.length - 1] || {}).block || 'Merge', label: '', theme: '', trial: '' }); draw(); } }, '+ Ajouter un tour'),
-      h('button', { class: 'primary', onclick: () => act(async () => {
-        await must(sb.from('speed_events').update({ tours: rows.map((t, i) => ({ n: i + 1, block: t.block, label: t.label.trim(), theme: t.theme.trim(), trial: (t.trial || '').trim(), trial_id: t.trial_id || null })) }).eq('id', eventId));
-        flash('Programme enregistré ✓');
-      }) }, 'Enregistrer le programme'),
-      h('button', { class: 'link', onclick: () => showTab('epreuves') }, 'Créer une épreuve')));
-  draw();
-}
-
 function flowPregame() {
   return h('section', { class: 'card' }, h('p', {}, ev().starts_at ? 'Début prévu ' + new Date(ev().starts_at).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + '.' : 'Pas de date de début (menu Réglages).'));
 }
@@ -279,15 +253,16 @@ function flowTrial() {
   // Avant le lancement : carte vidéo de l'épreuve prévue (une fois lancée, le bouton est sur la carte de l'épreuve)
   const vt = live ? null : (pt && pt.status === 'draft' ? pt : null) || drafts[0];
   if (vt) out.push(videoCard(vt));
-  if (current) out.push(trialCard(current));
-  if (!live && drafts.length) {
+  if (current) out.push(trialCard(current, { live: true }));
+  // Choix manuel d'une épreuve seulement si aucune n'est prévue pour ce tour dans le Programme
+  if (!live && drafts.length && !(pt && pt.status === 'draft') && !current) {
     const sel = h('select', {}, drafts.map(t => h('option', { value: t.id, selected: pt && pt.id === t.id }, t.title + (pt && pt.id === t.id ? ' (prévue pour ce tour)' : ''))));
     out.push(h('section', { class: 'card' }, h('div', { class: 'card-title' }, 'Lancer une épreuve'),
       h('div', { class: 'row' }, sel, h('button', { class: 'accent', onclick: () => {
         launchTrial(drafts.find(x => x.id === sel.value));
       } }, 'Lancer'))));
   }
-  if (!current && !drafts.length) out.push(h('section', { class: 'card' }, h('p', { class: 'muted' }, 'Aucune épreuve préparée.'), h('div', { class: 'actions' }, h('button', { onclick: () => showTab('epreuves') }, 'Créer une épreuve'))));
+  if (!current && !drafts.length) out.push(h('section', { class: 'card' }, h('p', { class: 'muted' }, 'Aucune épreuve préparée.'), h('div', { class: 'actions' }, h('button', { onclick: () => showTab('programme') }, 'Ouvrir le Programme'))));
   return out;
 }
 

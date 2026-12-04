@@ -1,29 +1,13 @@
-// Onglet « Tester » : jouer une épreuve comme un joueur, sans rien enregistrer.
-function renderTestList() {
-  const rows = tours().filter(t => t.block !== 'FTC').map(t => {
-    const tr = t.trial_id && state.trials.find(x => x.id === t.trial_id);
-    return h('div', { class: 'test-row' },
-      h('span', { class: 'tour-f' }, t.label || `Tour ${t.n}`),
-      h('span', {}, tr ? tr.title : h('span', { class: 'muted' }, 'pas encore d’épreuve')),
-      tr ? h('span', { class: 'muted small' }, (TYPES[tr.type] || {}).label || tr.type) : h('span', {}),
-      tr ? h('button', { class: 'accent', onclick: () => testTrial(tr) }, '▶ Tester') : h('button', { onclick: () => { showTab('epreuves'); newTrialFor(t); } }, '+ Créer'));
-  });
-  const others = state.trials.filter(x => !tours().some(t => t.trial_id === x.id));
-  $('#test-list').replaceChildren(...rows, ...others.map(x => h('div', { class: 'test-row' },
-    h('span', { class: 'tour-f' }, '—'), h('span', {}, x.title), h('span', { class: 'muted small' }, 'hors programme'),
-    h('button', { onclick: () => testTrial(x) }, '▶ Tester'))));
-}
-
+// Tester une épreuve (depuis le Programme) : la jouer comme un joueur, sans rien enregistrer.
 function testTrial(t) {
-  showTab('tester');
+  showProgView('test');
   const type = TYPES[t.type];
   const stage = $('#test-stage');
   const cfg = t.public_config || (type ? type.publicConfig(t.config || {}) : {});
   const panel = h('section', { class: 'panel test-panel' });
-  stage.replaceChildren(h('div', { class: 'test-banner' }, h('span', {}, `Test · ${t.title} — rien n’est enregistré, les joueurs ne voient rien.`),
-    h('button', { class: 'link', onclick: () => stage.replaceChildren() }, 'Fermer')),
+  stage.replaceChildren(h('div', { class: 'test-banner' }, h('span', {}, `Test · ${t.title} — rien n’est enregistré, les joueurs ne voient rien.`)),
     t.type === 'pedantix' && state.vocab != null && state.vocab < 60000 ? h('p', { class: 'error' }, 'Les mots proches ne s’afficheront pas : vocabulaire non installé (Réglages → « Installer le vocabulaire »).') : '', panel);
-  stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  window.scrollTo({ top: 0 });
   if (!type) return panel.append(h('p', { class: 'error' }, 'Type d’épreuve inconnu.'));
 
   // 1. Écran d'accueil, comme chez les joueurs
