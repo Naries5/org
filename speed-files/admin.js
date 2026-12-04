@@ -139,10 +139,13 @@ $('#event-delete').addEventListener('click', async () => {
 
 // ---------- Données ----------
 async function load() {
-  const [players, trials, chars] = await Promise.all([
+  const [players, trials, chars, library, usage] = await Promise.all([
     must(sb.from('speed_players').select(PLAYER_COLS).eq('event_id', eventId).order('created_at')),
     must(sb.from('speed_trials').select('*').eq('event_id', eventId).order('created_at')),
     must(sb.from('speed_characters').select('name,photo_v')),
+    // Bibliothèque d'épreuves (commune à toutes les speeds) et où chacune est utilisée
+    sb.from('speed_library').select('id,title,type,updated_at').order('created_at').then(r => r.error ? null : r.data),
+    sb.from('speed_trials').select('id,event_id,library_id,status').then(r => r.error ? [] : r.data),
   ]);
   const started = trials.filter(t => t.status !== 'draft').map(t => t.id);
   const [subs, evRow] = await Promise.all([
@@ -159,7 +162,7 @@ async function load() {
   if (trials.some(t => t.status !== 'draft' && TYPES[t.type] && TYPES[t.type].needsDict) && !window.SPEED_DICT.set) {
     try { await window.SPEED_DICT.load(); } catch (e) { showErr(e); }
   }
-  state = { players, trials, subs, chars, votes };
+  state = { players, trials, subs, chars, votes, library, usage };
   // Classements publiés avant l'ajout du score et des erreurs : on les complète une fois.
   const old = trials.filter(t => t.status === 'published' && Array.isArray(t.results) && t.results.some(r => r.submitted && !('detail' in r)));
   if (old.length && !load.upgrading) {
@@ -223,6 +226,7 @@ function render() {
   $('#cast-badge').className = 'badge' + (allShown ? ' published' : '');
   $('#players-count').textContent = `Inscrits — ${state.players.length} / ${ev().size || 16}`;
   document.title = `F${f} · Admin speed`;
+  if (typeof renderLibrary === 'function') renderLibrary();
   if (typeof renderProgramme === 'function') renderProgramme();
   renderPlayers();
   if (window.renderFlow) renderFlow();
@@ -233,12 +237,13 @@ const TAB_KEY = 'speed-admin-tab';
 function showTab(name) {
   document.querySelectorAll('.tabs [data-tab]').forEach(b => { b.classList.toggle('active', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('.tab[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
-  store.set('localStorage', TAB_KEY, name);
+  if (name !== 'test') { showTab.last = name; store.set('localStorage', TAB_KEY, name); }
   if (name === 'programme' && eventId && typeof renderProgramme === 'function') renderProgramme();
+  if (name === 'epreuves' && eventId && typeof renderLibrary === 'function') renderLibrary();
   if (name === 'reglages' && typeof vocabStatus === 'function') vocabStatus();
 }
 document.querySelectorAll('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-{ const saved = store.get('localStorage', TAB_KEY); showTab(['epreuves', 'tester'].includes(saved) ? 'programme' : ['joueurs', 'programme', 'reglages', 'direct'].includes(saved) ? saved : 'joueurs'); }
+{ const saved = store.get('localStorage', TAB_KEY); showTab(saved === 'tester' ? 'epreuves' : ['joueurs', 'epreuves', 'programme', 'reglages', 'direct'].includes(saved) ? saved : 'joueurs'); }
 
 const setStatus = (p, status) => () => must(sb.from('speed_players').update(status === 'eliminated' ? { status, immune: false, extra_votes: 0 } : { status }).eq('id', p.id));
 

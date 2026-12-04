@@ -1,6 +1,6 @@
 // Tester une épreuve (depuis le Programme) : la jouer comme un joueur, sans rien enregistrer.
 function testTrial(t) {
-  showProgView('test');
+  showTab('test');
   const type = TYPES[t.type];
   const stage = $('#test-stage');
   const cfg = t.public_config || (type ? type.publicConfig(t.config || {}) : {});
@@ -86,3 +86,5 @@ $('#vocab-install') && $('#vocab-install').addEventListener('click', async () =>
   } catch (e) { showErr(e); }
   await vocabStatus();
 });
+
+$('#test-back').addEventListener('click', () => { $('#test-stage').replaceChildren(); showTab(showTab.last || 'epreuves'); window.scrollTo({ top: 0 }); });

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=28">
+  <link rel="stylesheet" href="/speed-files/style.css?v=29">
 </head>
 <body class="admin">
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
@@ -56,6 +56,7 @@
       </section>
       <nav class="tabs" role="tablist">
         <button type="button" role="tab" data-tab="joueurs">Joueurs</button>
+        <button type="button" role="tab" data-tab="epreuves">Épreuves</button>
         <button type="button" role="tab" data-tab="programme">Programme</button>
         <button type="button" role="tab" data-tab="direct" class="live-tab"><span class="live-dot"></span>En direct</button>
         <span class="tab-sep"></span>
@@ -169,28 +170,13 @@
         </div>
       </div>
 
-      <div class="tab" data-panel="programme" hidden>
-        <!-- Liste des tours -->
-        <div id="prog-list"></div>
-
-        <!-- Un tour et son épreuve -->
-        <div id="prog-edit" hidden>
-          <button type="button" class="link back-link" data-back>← Retour au programme</button>
-          <h2 class="edit-head" id="pe-head"></h2>
+      <div class="tab" data-panel="epreuves" hidden>
+        <!-- Bibliothèque : toutes les épreuves, communes à toutes les speeds -->
+        <div id="lib-list"></div>
+        <div id="lib-edit" hidden>
+          <button type="button" class="link back-link" id="lib-back">← Toutes les épreuves</button>
+          <h2 class="edit-head" id="lib-head"></h2>
           <section class="card">
-            <div class="card-title">Le tour</div>
-            <div class="grid3">
-              <div><label for="pe-label">Places (ex. F9, F16 - F15)</label><input id="pe-label" type="text" maxlength="30"></div>
-              <div><label for="pe-block">Phase</label><select id="pe-block"><option>V1</option><option>V2</option><option>Merge</option><option>FTC</option></select></div>
-              <div><label for="pe-theme">Thème</label><input id="pe-theme" type="text" maxlength="120"></div>
-            </div>
-            <label for="pe-notes">Notes pour toi (facultatif)</label>
-            <textarea id="pe-notes" rows="2"></textarea>
-            <p class="note">Les joueurs ne voient ni le tour ni le thème.</p>
-          </section>
-          <section class="card" id="pe-trial">
-            <div class="card-title">L’épreuve</div>
-            <div id="pe-played"></div>
             <form id="trial-form">
               <div class="grid2">
                 <div><label for="t-title">Titre (vu par les joueurs)</label><input id="t-title" type="text" maxlength="120"></div>
@@ -200,19 +186,44 @@
             </form>
           </section>
           <div class="actions edit-actions">
-            <button type="button" class="accent" id="pe-save">Enregistrer</button>
-            <button type="button" id="pe-test">▶ Tester</button>
+            <button type="button" class="accent" id="lib-save">Enregistrer</button>
+            <button type="button" id="lib-test">▶ Tester</button>
             <span style="flex:1"></span>
-            <button type="button" class="danger" id="pe-del-trial">Supprimer l’épreuve</button>
+            <button type="button" class="danger" id="lib-del">Supprimer l’épreuve</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab" data-panel="programme" hidden>
+        <!-- Programme de cette speed : un tour = une ligne, avec l'épreuve choisie dans la bibliothèque -->
+        <div id="prog-list"></div>
+        <div id="prog-edit" hidden>
+          <button type="button" class="link back-link" id="prog-back">← Retour au programme</button>
+          <h2 class="edit-head" id="pe-head"></h2>
+          <section class="card">
+            <div class="grid3">
+              <div><label for="pe-label">Places (ex. F9, F16 - F15)</label><input id="pe-label" type="text" maxlength="30"></div>
+              <div><label for="pe-block">Phase</label><select id="pe-block"><option>V1</option><option>V2</option><option>Merge</option><option>FTC</option></select></div>
+              <div><label for="pe-theme">Thème</label><input id="pe-theme" type="text" maxlength="120"></div>
+            </div>
+            <div id="pe-trial-row"><label for="pe-trial">Épreuve de ce tour</label><select id="pe-trial"></select>
+              <p class="note">Les épreuves se créent et se modifient dans l’onglet Épreuves ; elles servent pour toutes les speeds.</p></div>
+            <label for="pe-notes">Notes pour toi (facultatif)</label>
+            <textarea id="pe-notes" rows="2"></textarea>
+            <p class="note">Les joueurs ne voient ni le tour ni le thème.</p>
+          </section>
+          <div id="pe-played"></div>
+          <div class="actions edit-actions">
+            <button type="button" class="accent" id="pe-save">Enregistrer</button>
+            <span style="flex:1"></span>
             <button type="button" class="danger" id="pe-del-tour">Retirer ce tour</button>
           </div>
         </div>
+      </div>
 
-        <!-- Tester une épreuve -->
-        <div id="prog-test" hidden>
-          <button type="button" class="link back-link" data-back>← Retour au programme</button>
-          <div id="test-stage"></div>
-        </div>
+      <div class="tab" data-panel="test" hidden>
+        <button type="button" class="link back-link" id="test-back">← Retour</button>
+        <div id="test-stage"></div>
       </div>
 
       <div class="tab" data-panel="reglages" hidden>
@@ -277,11 +288,12 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=28"></script>
-  <script src="/speed-files/types.js?v=28"></script>
-  <script src="/speed-files/admin.js?v=28"></script>
-  <script src="/speed-files/admin-flow.js?v=28"></script>
-  <script src="/speed-files/admin-test.js?v=28"></script>
-  <script src="/speed-files/admin-programme.js?v=28"></script>
+  <script src="/speed-files/common.js?v=29"></script>
+  <script src="/speed-files/types.js?v=29"></script>
+  <script src="/speed-files/admin.js?v=29"></script>
+  <script src="/speed-files/admin-flow.js?v=29"></script>
+  <script src="/speed-files/admin-test.js?v=29"></script>
+  <script src="/speed-files/admin-library.js?v=29"></script>
+  <script src="/speed-files/admin-programme.js?v=29"></script>
 </body>
 </html>

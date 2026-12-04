@@ -707,3 +707,6 @@ button.shield.on { filter: none; opacity: 1; }
 .edit-actions { position: sticky; bottom: 0; padding: 14px 0; background: linear-gradient(transparent, var(--bg, #141116) 30%); }
 @media (max-width: 900px) { .prog-row { grid-template-columns: 70px 1fr; } .prog-state, .prog-actions { grid-column: 2; justify-content: flex-start; } }
 .login-text { font-size: 18px; line-height: 1.5; margin: 0 0 16px; }
+.lib-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 210px; gap: 14px; align-items: center; padding: 12px 6px; border-top: 1px solid var(--line); }
+.lib-row:first-child { border-top: 0; }
+@media (max-width: 900px) { .lib-row { grid-template-columns: 1fr; } }
