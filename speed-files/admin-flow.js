@@ -269,7 +269,8 @@ function flowPregame() {
 }
 
 function flowTrial() {
-  const active = state.trials.filter(t => t.status !== 'draft');
+  // Épreuves lancées pendant ce tour-ci seulement
+  const active = state.trials.filter(t => t.status !== 'draft' && t.tour === (ev().tour || 0));
   const drafts = state.trials.filter(t => t.status === 'draft');
   const live = state.trials.find(t => t.status === 'live');
   const current = live || active[active.length - 1];
