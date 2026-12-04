@@ -137,12 +137,15 @@ function teamBadge(team, all) {
 // Phases du déroulé, dans l'ordre d'un tour.
 const PHASES = {
   pregame: { label: 'Avant le début' },
+  cast: { label: 'Cast reveal' },
+  shuffle: { label: 'Mélange des équipes' },
   trial: { label: 'Épreuve' },
   immunity: { label: 'Annonce des immunisés' },
   talk: { label: 'Temps de parole' },
   vote: { label: 'Conseil : vote' },
   reveal: { label: 'Dépouillement' },
   result: { label: 'Résultat' },
+  ftc: { label: 'FTC' },
 };
 const PHASE_ORDER = Object.keys(PHASES);
 window.PHASES = PHASES;
@@ -153,4 +156,31 @@ function formatLeft(ms) {
   const hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
   const p = n => String(n).padStart(2, '0');
   return hh ? `${hh}:${p(mm)}:${p(ss)}` : `${p(mm)}:${p(ss)}`;
+}
+
+// Programme par défaut (déroulé de la saison Danganronpa), modifiable dans l'admin.
+const DEFAULT_TOURS = [
+  { n: 1, block: 'V1', label: 'F16 - F15', theme: 'Le plus surprenant meurt', trial: 'Deviner ce qui est le MOINS recherché sur Google entre deux recherches.' },
+  { n: 2, block: 'V1', label: 'F14 - F13', theme: 'Un tueur en série s’est caché dans le groupe', trial: 'Un joueur est sélectionné pour être le tueur ; à chaque tour, il choisit un joueur qui « meurt » et ne gagnera pas l’immunité. Les autres doivent découvrir qui c’est pour l’arrêter.' },
+  { n: 3, block: 'V2', label: 'F12 - F11', theme: 'Double Meurtre', trial: '' },
+  { n: 4, block: 'V2', label: 'F10', theme: 'Meurtre du Mastodonte', trial: '' },
+  { n: 5, block: 'Merge', label: 'F9', theme: 'Le procès de classe', trial: '' },
+  { n: 6, block: 'Merge', label: 'F8', theme: 'Le Mobile de Monokuma', trial: '' },
+  { n: 7, block: 'Merge', label: 'F7', theme: 'La Salle Condamnée', trial: '' },
+  { n: 8, block: 'Merge', label: 'F6', theme: 'Ultime ???', trial: '' },
+  { n: 9, block: 'Merge', label: 'F5', theme: 'Un étudiant caché', trial: '' },
+  { n: 10, block: 'Merge', label: 'F4', theme: 'La vérité sur l’Académie', trial: '' },
+  { n: 11, block: 'Merge', label: 'F3', theme: 'Le Mastermind', trial: 'Un Mastermind avec des tentatives déjà faites ; le premier qui retrouve la combinaison gagne. 10 couleurs possibles.' },
+  { n: 12, block: 'FTC', label: 'F2 - F1', theme: 'FTC', trial: 'FTC' },
+];
+
+// Étapes d'un tour : cast reveal et mélange au tour 1 ; mélange (swap) au premier tour d'un nouveau bloc d'équipes.
+function tourSteps(tours, n) {
+  if (!n) return ['pregame'];
+  const t = tours.find(x => x.n === n), prev = tours.find(x => x.n === n - 1);
+  if (t && t.block === 'FTC') return ['ftc'];
+  const first = [];
+  if (n === 1) first.push('cast', 'shuffle');
+  else if (t && prev && prev.block !== t.block && t.block !== 'Merge') first.push('shuffle');
+  return [...first, 'trial', 'immunity', 'talk', 'vote', 'reveal', 'result'];
 }

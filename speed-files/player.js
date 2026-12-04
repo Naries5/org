@@ -26,7 +26,7 @@ const ballotImg = id => {
 const getState = c => must(sb.rpc('speed_state', { p_code: c }));
 const ordinal = n => n === 1 ? '1re' : n + 'e';
 const teamNames = s => s.roster ? s.roster.map(p => p.team) : [s.me.team];
-const nameOf = p => p.character || p.name;
+const nameOf = p => p.name; // le pseudo d'abord ; le personnage est secondaire
 // Image d'un joueur : son personnage s'il en a une, sinon sa photo.
 const pic = (p, cls = '', out = false) => p.character && p.character_v ? charPortrait(p.character, p.character_v, cls, out) : portrait({ ...p, status: out ? 'eliminated' : p.status }, cls);
 
@@ -70,7 +70,7 @@ function logout() {
 // Mise à jour régulière : plus rapide pendant le vote et le dépouillement.
 function poll() {
   clearTimeout(timer);
-  const fast = last && ['vote', 'reveal', 'result'].includes(last.phase);
+  const fast = last && ['cast', 'shuffle', 'vote', 'reveal', 'result'].includes(last.phase);
   timer = setTimeout(() => refresh().catch(() => {}).finally(() => { if (code) poll(); }), fast ? 2000 : POLL_MS);
 }
 
@@ -92,7 +92,7 @@ function buildView() {
   };
   view.hero = h('section', { class: 'dr-hero', style: `background-image:url(${BG})` },
     h('header', { class: 'topbar' }, view.me, h('button', { class: 'link', onclick: logout }, 'Se déconnecter')),
-    h('div', { class: 'hero-title' }, view.title, view.sub));
+    h('div', { class: 'hero-title' }, view.kicker = h('div', { class: 'tour-kicker' }), view.title, view.sub));
   app.replaceChildren(
     view.hero,
     h('main', { class: 'stage' }, view.notice, view.body),
@@ -108,8 +108,11 @@ function render(s) {
   document.title = scr.title.replace(' - ', ' · ') + ' · Speed';
   // Titre façon Danganronpa : « F16 » dans un bloc rose, puis le nom de l'étape.
   const m = /^(F\d+) - (.+)$/.exec(scr.title);
-  view.title.replaceChildren(...(m ? [h('span', { class: 'tf' }, m[1]), h('span', { class: 'tt' }, m[2])] : [h('span', { class: 'tt' }, scr.title)]));
+  view.title.replaceChildren(...(m ? [h('span', { class: 'tf' }, m[1]), ' - ', h('span', { class: 'tt' }, m[2])] : [h('span', { class: 'tt' }, scr.title)]));
   app.dataset.screen = scr.screen || '';
+  const ti = s.tour_info;
+  view.kicker.textContent = s.tour ? `Tour ${s.tour}` + (ti && ti.theme ? ' · ' + ti.theme : '') : '';
+  view.kicker.hidden = !s.tour;
   view.sub.textContent = scr.sub || '';
   view.sub.hidden = !scr.sub;
   const out = s.me.status === 'eliminated';
@@ -142,7 +145,7 @@ function renderMe(s) {
 // Une tuile carrée de joueur (vote, immunités, résultat).
 function tile(p, opts = {}) {
   const out = !!opts.out;
-  const inner = [pic(p, '', out), h('div', { class: 'tile-n' }, nameOf(p)), p.character ? h('div', { class: 'tile-c' }, p.name) : null];
+  const inner = [pic(p, '', out), h('div', { class: 'tile-n' }, p.name), p.character ? h('div', { class: 'tile-c' }, p.character) : null];
   return opts.onclick
     ? h('button', { type: 'button', class: 'tile', onclick: opts.onclick, 'aria-label': 'Voter contre ' + nameOf(p) }, inner)
     : h('div', { class: 'tile' + (out ? ' out' : '') + (opts.big ? ' big' : '') }, inner);
@@ -156,8 +159,14 @@ function screenOf(s) {
   if (t && ph !== 'trial') ph = 'trial'; // une épreuve lancée passe toujours devant
   const F = 'F' + s.alive;
   switch (ph) {
+    case 'cast': return castScreen(s, F);
+    case 'shuffle': return shuffleScreen(s, F);
+    case 'ftc': return {
+      key: 'ftc:' + s.alive, screen: 'ftc', title: `${F} - FTC`, sub: 'La finale se joue sur Discord !',
+      build: () => tilesOrEmpty((s.roster || []).filter(p => p.status === 'alive'), ''),
+    };
     case 'pregame': return {
-      key: `pre:${s.starts_at}:${s.me.character}:${s.me.character_v}:${s.me.photo_v}`,
+      key: `pre:${s.starts_at}:${s.starts_at && Date.parse(s.starts_at) <= Date.now() + offset}:${s.me.character}:${s.me.character_v}:${s.me.photo_v}`,
       screen: 'pregame', title: s.title, sub: 'La speed n’a pas encore commencé.', build: () => pregameScreen(s),
     };
     case 'immunity': return {
@@ -179,9 +188,11 @@ function screenOf(s) {
 
 function pregameScreen(s) {
   const showCd = s.starts_at && Date.parse(s.starts_at) > Date.now() + offset;
+  const passed = s.starts_at && !showCd;
   return [
-    showCd ? h('div', { class: 'cd-big', 'data-starts': s.starts_at }) : h('div', { class: 'stage-soon' }, 'Bientôt'),
-    h('p', { class: 'muted' }, s.starts_at ? 'Début ' + formatDate(s.starts_at) + '.' : 'La date sera annoncée par l’organisateur.'),
+    showCd ? h('div', { class: 'cd-big', 'data-starts': s.starts_at })
+      : h('div', { class: 'stage-soon' }, passed ? 'La speed va commencer incessamment sous peu !' : 'Bientôt'),
+    passed ? null : h('p', { class: 'muted' }, s.starts_at ? 'Début ' + formatDate(s.starts_at) + '.' : 'La date sera annoncée par l’organisateur.'),
     h('p', { class: 'stage-text' }, WELCOME),
     h('div', { class: 'stage-label' }, 'Ton personnage'),
     tile(s.me, { big: true }),
@@ -290,6 +301,52 @@ function revealBody(r) {
   );
 }
 
+// Cast reveal : les joueurs apparaissent un par un, le dernier révélé en grand.
+function castScreen(s, F) {
+  const c = s.cast || { total: 0, shown: [] };
+  const latest = c.shown[c.shown.length - 1];
+  return { key: 'cast:' + c.shown.map(p => p.id + p.character_v + p.photo_v).join(','), screen: 'cast', title: `${F} - Cast reveal`,
+    sub: c.shown.length < c.total ? `${c.shown.length} / ${c.total} joueurs révélés` : 'Tout le cast est révélé !',
+    build: () => [
+      latest ? h('div', { class: 'cast-new pop' }, h('div', { class: 'label' }, 'Nouveau joueur'), tile(latest, { big: true })) : h('p', { class: 'stage-text' }, 'Les joueurs vont être révélés un par un…'),
+      h('div', { class: 'tiles' }, [
+        ...c.shown.slice(0, -1).map(p => h('div', { class: 'slot' }, tile(p))),
+        ...Array.from({ length: Math.max(0, c.total - c.shown.length) }, () => h('div', { class: 'slot' }, h('div', { class: 'q' }, '?'))),
+      ]),
+    ] };
+}
+
+// Mélange des équipes : le tirage se déroule joueur par joueur, au même rythme pour tout le monde.
+const SHUFFLE_DELAY = 1500, SHUFFLE_STEP = 1700;
+function shuffleCount(s) {
+  const sh = s.shuffle;
+  if (!sh || !sh.at) return 0;
+  const k = Math.floor((Date.now() + offset - Date.parse(sh.at) - SHUFFLE_DELAY) / SHUFFLE_STEP) + 1;
+  return Math.max(0, Math.min(sh.order.length, k));
+}
+function shuffleScreen(s, F) {
+  const sh = s.shuffle || { order: [], teams: [] };
+  const k = shuffleCount(s);
+  const done = k >= sh.order.length && sh.order.length > 0;
+  const title = s.tour > 1 ? 'Swap des équipes' : 'Mélange des équipes';
+  return { key: `shuf:${sh.at}:${k}`, screen: 'shuffle', title: `${F} - ${title}`,
+    sub: done ? 'Les équipes sont formées !' : k ? `Tirage : ${k} / ${sh.order.length}` : 'Le tirage au sort va commencer…',
+    build: () => {
+      const placed = sh.order.slice(0, k);
+      const cur = !done && placed[placed.length - 1];
+      const teams = [...sh.teams].sort((a, b) => a.localeCompare(b, 'fr'));
+      return [
+        cur ? h('div', { class: 'shuffle-now' }, h('div', { class: 'pop' }, tile(cur, { big: true })), h('div', { class: 'arrow pop' }, 'rejoint ', teamBadge(cur.team, sh.teams))) : null,
+        h('div', { class: 'teams-cols' }, teams.map(tn => {
+          const members = placed.filter(p => p.team === tn);
+          return h('section', { class: 'team-col' },
+            h('h3', {}, teamBadge(tn, sh.teams), h('span', { class: 'muted small' }, String(members.length))),
+            h('div', { class: 'tiles' }, members.map(p => h('div', { class: p === cur ? 'pop' : '' }, tile(p)))));
+        })),
+      ];
+    } };
+}
+
 function resultScreen(s) {
   const list = s.eliminated_now || [];
   const F = 'F' + (s.alive + list.length);
@@ -347,8 +404,8 @@ function openBallot(s, target) {
 
 // ---------- Participants (une fois le cast révélé) ----------
 function renderRoster(s) {
-  if (!s.revealed || !s.roster) { view.roster.replaceChildren(); return; }
-  const toggle = h('button', { class: 'link', onclick: () => { rosterOpen = !rosterOpen; renderRoster(last); } }, rosterOpen ? 'Masquer les participants' : `Voir les participants (F${s.alive})`);
+  if (!s.roster || !s.roster.length || !s.started) { view.roster.replaceChildren(); return; }
+  const toggle = h('button', { class: 'link', onclick: () => { rosterOpen = !rosterOpen; renderRoster(last); } }, rosterOpen ? 'Masquer les participants' : `Voir les participants (${s.roster.length})`);
   if (!rosterOpen) { view.roster.replaceChildren(toggle); return; }
   const names = teamNames(s);
   const teams = [...new Set(s.roster.filter(p => p.status !== 'eliminated').map(p => p.team).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -370,15 +427,16 @@ function formatDate(iso) {
 }
 function tick() {
   const now = Date.now() + offset;
+  if (last && last.phase === 'shuffle' && view && screenKey && !screenKey.endsWith(':' + shuffleCount(last))) render(last);
   document.querySelectorAll('.big-timer[data-ends]').forEach(el => { if (el.dataset.ends) el.textContent = formatLeft(Date.parse(el.dataset.ends) - now); });
   document.querySelectorAll('.cd-big[data-starts]').forEach(el => {
     const left = Math.max(0, Math.floor((Date.parse(el.dataset.starts) - now) / 1000));
-    if (left === 0) { el.removeAttribute('data-starts'); screenKey = null; refresh().catch(() => {}); return; }
+    if (left === 0) { el.removeAttribute('data-starts'); screenKey = null; if (last) render(last); return; }
     const parts = [[Math.floor(left / 86400), 'jours'], [Math.floor(left / 3600) % 24, 'heures'], [Math.floor(left / 60) % 60, 'minutes'], [left % 60, 'secondes']];
     el.replaceChildren(...parts.map(([n, u]) => h('div', { class: 'cd-unit' }, h('b', {}, String(n).padStart(2, '0')), h('span', {}, u))));
   });
 }
-setInterval(tick, 1000);
+setInterval(tick, 250);
 
 if (code) refresh().then(() => { if (code) poll(); }).catch(() => showLogin('Connexion impossible, réessaie.'));
 else showLogin();

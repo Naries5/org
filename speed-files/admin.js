@@ -4,7 +4,7 @@ const EVENT_KEY = 'speed-event';
 const POLL_MS = 4000;
 const STATUS = { draft: 'Brouillon', live: 'En cours', closed: 'Terminée', published: 'Classement publié' };
 const TYPES = window.SPEED_TYPES;
-const PLAYER_COLS = 'id,event_id,name,character,photo_v,code,status,created_at,team,immune,extra_votes';
+const PLAYER_COLS = 'id,event_id,name,character,photo_v,code,status,created_at,team,immune,extra_votes,revealed,reveal_order,shuffle_order';
 
 let events = [];
 let eventId = null;
@@ -73,6 +73,7 @@ async function loadEvents() {
   $('#s-reveal').checked = !!ev().cast_revealed;
   $('#s-start').value = toLocalInput(ev().starts_at);
   teamsInputFilled = false;
+  if (typeof flowBuilt !== 'undefined') flowBuilt = false;
   fillTypes();
   await load();
   clearInterval(timer);
@@ -170,8 +171,10 @@ function render() {
   $('#fcount').textContent = `F${f}`;
   $('#sum-label').textContent = (window.PHASES && PHASES[ev().phase] ? PHASES[ev().phase].label : '') + (live ? ` · épreuve en cours : ${live.title}` : '');
   $('#sum-sub').textContent = `${state.players.length} inscrit${state.players.length > 1 ? 's' : ''} sur ${ev().size || 16} places · ${alive().length} en vie`;
-  $('#cast-badge').textContent = ev().cast_revealed ? 'Cast révélé' : 'Cast secret';
-  $('#cast-badge').className = 'badge' + (ev().cast_revealed ? ' published' : '');
+  const shownN = ev().cast_revealed ? state.players.length : state.players.filter(p => p.revealed).length;
+  const allShown = state.players.length > 0 && shownN === state.players.length;
+  $('#cast-badge').textContent = allShown ? 'Cast révélé' : shownN ? `Cast : ${shownN} / ${state.players.length} révélés` : 'Cast secret';
+  $('#cast-badge').className = 'badge' + (allShown ? ' published' : '');
   $('#players-count').textContent = `Inscrits — ${state.players.length} / ${ev().size || 16}`;
   document.title = `F${f} · Admin speed`;
   renderTrials();
