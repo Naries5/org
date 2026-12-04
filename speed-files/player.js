@@ -4,7 +4,6 @@ const app = $('#app');
 const KEY = 'speed-code';
 const POLL_MS = 4000;
 const BG = '/speed-files/img/banniere-1.jpg';
-const LOGIN_BG = '/speed-files/img/banniere-2.jpg';
 const WELCOME = 'Merci de ton inscription ! Ici, tu as toutes les infos concernant la speed. Si besoin, n’hésite pas à nous contacter dans ton salon Discord d’inscription !';
 
 // Aperçu admin : /speed?apercu=CODE affiche l'écran du joueur sans le marquer connecté ni retenir le code.
@@ -40,7 +39,7 @@ function showLogin(message = '') {
   const input = h('input', { type: 'text', maxlength: '10', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Code joueur', placeholder: 'CODE' });
   const err = h('p', { class: 'error' }, message);
   const btn = h('button', { type: 'submit', class: 'accent' }, 'Entrer');
-  app.replaceChildren(h('div', { class: 'login-screen', style: `background-image:url(${LOGIN_BG})` },
+  app.replaceChildren(h('div', { class: 'login-screen' },  // fond neutre : il ne dépend pas du thème de la speed
     h('div', { class: 'login-card' },
       h('p', { class: 'login-text' }, 'Pour te connecter, écris ici ton code de joueur. Naries, ce beau gosse, a dû te l’envoyer !'),
       h('form', {
