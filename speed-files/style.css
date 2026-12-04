@@ -272,3 +272,79 @@ button.on { background: #fff4d6; border-color: #d98a00; color: #8a5a00; }
 @keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .reveal-list .ballot.new { animation: none; } }
 #talk-min { flex: none !important; width: 80px !important; }
+
+/* ---------- Page joueur : un écran par étape ---------- */
+.stage-bg { position: fixed; inset: 0; z-index: -1; background: #fff center / cover no-repeat; }
+.stage-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(251,250,252,.86) 0%, rgba(251,250,252,.95) 45%, rgba(251,250,252,.98) 100%); }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; min-height: 64px; }
+.topbar .link { color: var(--ink); text-decoration: none; font-weight: 500; }
+.topbar .link:hover { text-decoration: underline; }
+.me-chip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.me-chip .me-name { font-weight: 700; }
+.stage { max-width: 1100px; margin: 0 auto; padding: 4vh 20px 40px; text-align: center; }
+.stage-title { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 5vw, 50px); letter-spacing: -.01em; }
+.stage-sub { font-size: clamp(17px, 2.2vw, 22px); font-weight: 600; margin-top: 10px; }
+.stage-notice { display: inline-block; margin-top: 14px; padding: 6px 14px; border-radius: 99px; background: var(--pink-soft); color: var(--pink); font-weight: 600; font-size: 14px; }
+.stage-body { margin-top: 5vh; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.stage-text { max-width: 640px; font-size: 17px; line-height: 1.6; }
+.stage-label { font-size: 17px; margin-top: 16px; }
+.stage-soon { font-family: var(--display); font-weight: 800; font-size: clamp(64px, 12vw, 128px); line-height: 1; color: var(--pink); }
+.stage-foot { text-align: center; padding: 10px 20px 36px; font-size: 14px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.stage-foot a { color: var(--muted); }
+
+/* Décompte géant */
+.cd-big { display: flex; gap: clamp(10px, 3vw, 34px); justify-content: center; }
+.cd-unit { display: flex; flex-direction: column; align-items: center; }
+.cd-unit b { font-family: var(--display); font-weight: 800; font-size: clamp(56px, 11vw, 120px); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.cd-unit span { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; margin-top: 4px; }
+.big-timer.huge { font-size: clamp(80px, 16vw, 170px); }
+
+/* Tuiles de joueurs */
+.tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(14px, 3vw, 40px); max-width: 1000px; }
+.tile { width: clamp(120px, 18vw, 200px); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font-weight: 400; white-space: normal; text-align: center; }
+.tile .portrait { width: 100%; border-radius: 22%; box-shadow: 0 6px 20px rgba(30,10,40,.12); }
+.tile-n { font-weight: 700; font-size: 15px; line-height: 1.2; }
+.tile-c { font-size: 13px; color: var(--muted); }
+button.tile { cursor: pointer; }
+button.tile:hover { background: none; }
+button.tile:hover .portrait, button.tile:focus-visible .portrait { outline: 4px solid var(--pink); outline-offset: 3px; transform: translateY(-3px); }
+button.tile .portrait { transition: transform .15s ease; }
+.tile.big { width: clamp(170px, 22vw, 250px); }
+.tile.out .tile-n { color: var(--muted); text-decoration: line-through; }
+.tiles.small .tile { width: 104px; }
+.tiles.small .tile .portrait { border-radius: 18%; }
+
+/* Grand panneau (épreuve) */
+.panel { width: min(100%, 1000px); min-height: 46vh; background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 28px; padding: clamp(20px, 4vw, 44px); text-align: left; box-shadow: 0 10px 40px rgba(30,10,40,.08); }
+.panel.empty { display: grid; place-items: center; text-align: center; }
+.panel-title { font-family: var(--display); font-weight: 800; font-size: 24px; margin-bottom: 18px; text-align: center; }
+.panel .prompt { white-space: pre-wrap; margin-bottom: 16px; font-size: 18px; text-align: center; }
+.panel .trial-form { max-width: 560px; margin: 0 auto; }
+
+/* Dépouillement */
+.reveal-stage { width: 100%; display: grid; grid-template-columns: 220px 1fr 220px; gap: 24px; align-items: start; }
+.tally-col { text-align: left; padding-top: 8px; }
+.tally-title { font-family: var(--display); font-weight: 800; font-size: 20px; margin-bottom: 10px; }
+.tally-row { display: flex; justify-content: space-between; gap: 12px; font-size: 20px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.tally-row b { font-family: var(--display); color: var(--pink); }
+.reveal-center { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.ballot-big { width: 100%; max-width: 720px; aspect-ratio: 2 / 1; background: #fff; border: 1px solid #e6dcc9; border-radius: 26px; display: grid; place-items: center; overflow: hidden; box-shadow: 0 10px 40px rgba(30,10,40,.10); }
+.ballot-big img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ballot-big.new { animation: pop .5s ease-out; }
+.ballot-for { color: var(--muted); font-size: 15px; }
+.vote-count { font-size: clamp(24px, 3vw, 32px); }
+.thumbs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.thumb { width: 34px; height: 34px; padding: 0; border-radius: 8px; border-color: var(--line); font-size: 13px; }
+.thumb.on { background: var(--pink); border-color: var(--pink); color: #fff; }
+.extra-stamp.big { font-size: clamp(20px, 4vw, 36px); border-width: 5px; padding: 8px 20px; }
+
+.roster-box { background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 20px; padding: 20px; max-width: 900px; }
+
+@media (max-width: 760px) {
+  .reveal-stage { grid-template-columns: 1fr; }
+  .reveal-stage > :nth-child(1) { order: 2; }
+  .tally-col { width: 100%; max-width: 360px; margin: 0 auto; }
+  .stage-body { margin-top: 3vh; }
+  .topbar { padding: 12px 14px; }
+  .panel { border-radius: 20px; min-height: 0; }
+}

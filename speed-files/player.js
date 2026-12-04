@@ -1,27 +1,39 @@
-// Page joueur : connexion par code, attente, épreuve, résultats.
+// Page joueur : un écran par étape du déroulé (d'après les maquettes de Naries).
 const sb = speedClient(false);
 const app = $('#app');
 const KEY = 'speed-code';
 const POLL_MS = 4000;
-const BANNER = '/speed-files/img/banniere-1.jpg';
+const BG = '/speed-files/img/banniere-1.jpg';
 const LOGIN_BG = '/speed-files/img/banniere-2.jpg';
+const WELCOME = 'Merci de ton inscription ! Ici, tu as toutes les infos concernant la speed. Si besoin, n’hésite pas à nous contacter dans ton salon Discord d’inscription !';
+
 let code = store.get('localStorage', KEY);
 let timer = null;
-let trialKey = null;  // évite de redessiner une épreuve en cours (et d'effacer la saisie)
-let view = null;      // éléments de la page une fois connecté
-let last = null;      // dernier état reçu
-let offset = 0;       // heure serveur - heure locale
+let last = null;       // dernier état reçu
+let offset = 0;        // heure serveur - heure locale
+let view = null;       // éléments de la page une fois connecté
+let screenKey = null;  // l'écran n'est redessiné que si son contenu change (la saisie en cours est gardée)
+let rosterOpen = false;
+let pickedBallot = null; // bulletin choisi dans les miniatures du dépouillement
 
 photoLoader = id => must(sb.rpc('speed_photo', { p_code: code, p_player: id }));
 charLoader = name => must(sb.rpc('speed_character_photo', { p_code: code, p_name: name }));
-
+const ballotImgs = new Map();
+const ballotImg = id => {
+  if (!ballotImgs.has(id)) ballotImgs.set(id, sb.rpc('speed_ballot', { p_code: code, p_vote: id }).then(r => r.data || null));
+  return ballotImgs.get(id);
+};
 const getState = c => must(sb.rpc('speed_state', { p_code: c }));
-const teamNames = s => s.roster ? s.roster.map(p => p.team) : [s.me.team];
 const ordinal = n => n === 1 ? '1re' : n + 'e';
+const teamNames = s => s.roster ? s.roster.map(p => p.team) : [s.me.team];
+const nameOf = p => p.character || p.name;
+// Image d'un joueur : son personnage s'il en a une, sinon sa photo.
+const pic = (p, cls = '', out = false) => p.character && p.character_v ? charPortrait(p.character, p.character_v, cls, out) : portrait({ ...p, status: out ? 'eliminated' : p.status }, cls);
 
+// ---------- Connexion ----------
 function showLogin(message = '') {
   clearTimeout(timer);
-  view = null; trialKey = null;
+  view = null; screenKey = null;
   document.title = 'Speed · ORG-Central';
   const input = h('input', { type: 'text', maxlength: '10', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Code joueur', placeholder: 'CODE' });
   const err = h('p', { class: 'error' }, message);
@@ -51,7 +63,7 @@ function showLogin(message = '') {
 }
 
 function logout() {
-  if (!confirm('Te déconnecter de ce profil ?')) return;
+  if (!confirm('Te déconnecter ?')) return;
   store.del('localStorage', KEY); code = null; showLogin();
 }
 
@@ -68,26 +80,21 @@ async function refresh() {
   render(state);
 }
 
+// ---------- Mise en page ----------
 function buildView() {
   view = {
-    title: h('h1', {}),
-    status: h('section', { class: 'card status' }),
-    countdown: h('section', { class: 'card countdown', hidden: true }),
-    flow: h('div', {}),
-    me: h('section', { class: 'card me' }),
-    trial: h('div', {}),
-    results: h('div', {}),
-    roster: h('section', { class: 'card' }),
+    me: h('div', { class: 'me-chip' }),
+    title: h('h1', { class: 'stage-title' }),
+    sub: h('p', { class: 'stage-sub' }),
+    notice: h('p', { class: 'stage-notice', hidden: true }),
+    body: h('div', { class: 'stage-body' }),
+    roster: h('div', {}),
   };
   app.replaceChildren(
-    h('header', { class: 'hero', style: `background-image:url(${BANNER})` },
-      h('div', { class: 'hero-inner' },
-        h('div', {}, h('div', { class: 'kicker' }, 'ORG-Central · Speed'), view.title),
-        h('div', { class: 'hero-actions' }, h('button', { class: 'small', onclick: logout }, 'Changer de code')),
-      ),
-    ),
-    h('main', { class: 'page' }, view.status, view.countdown, view.flow, view.trial, view.me, view.results, view.roster),
-    h('footer', { class: 'foot' }, h('a', { href: '/' }, 'ORG-Central')),
+    h('div', { class: 'stage-bg', style: `background-image:url(${BG})`, 'aria-hidden': 'true' }),
+    h('header', { class: 'topbar' }, view.me, h('button', { class: 'link', onclick: logout }, 'Se déconnecter')),
+    h('main', { class: 'stage' }, view.title, view.sub, view.notice, view.body),
+    h('footer', { class: 'stage-foot' }, view.roster, h('a', { href: '/' }, 'ORG-Central')),
   );
 }
 
@@ -95,151 +102,276 @@ function render(s) {
   if (!view) buildView();
   last = s;
   offset = Date.parse(s.now) - Date.now();
-  document.title = `F${s.alive} · ${s.title}`;
-  view.title.textContent = s.title;
-
-  // Statut
+  const scr = screenOf(s);
+  document.title = scr.title.replace(' - ', ' · ') + ' · Speed';
+  view.title.textContent = scr.title;
+  view.sub.textContent = scr.sub || '';
+  view.sub.hidden = !scr.sub;
   const out = s.me.status === 'eliminated';
-  const t = s.trial;
-  let label = 'Épreuve en attente', sub = 'Reste sur cette page : l’épreuve s’affichera ici dès son lancement.';
-  const waiting = !s.started && !out;
-  if (waiting) { label = 'La speed n’a pas encore commencé'; sub = s.starts_at ? 'Début ' + formatDate(s.starts_at) + '.' : 'La date sera annoncée par l’organisateur.'; }
-  else if (out) { label = 'Tu as été éliminé(e)'; sub = 'Merci d’avoir joué ! Tu peux continuer à suivre la speed.'; }
-  else if (t && !t.submitted) { label = 'Épreuve en cours'; sub = 'À toi de jouer !'; }
-  else if (t && t.submitted) { label = 'Réponse envoyée'; sub = 'En attente des résultats.'; }
-  else if (s.phase === 'immunity') { label = 'Annonce des immunisés'; sub = s.me.immune ? 'Tu es immunisé(e) pour ce conseil !' : 'Découvre qui est protégé ce tour-ci.'; }
-  else if (s.phase === 'talk') { label = 'Temps de parole'; sub = 'Rendez-vous sur Discord pour discuter avant le conseil.'; }
-  else if (s.phase === 'vote') { label = s.vote && s.vote.voted ? 'Vote enregistré' : 'Conseil : à toi de voter'; sub = s.vote && s.vote.voted ? 'Attends le dépouillement.' : 'Choisis un joueur, puis écris son nom sur ton bulletin.'; }
-  else if (s.phase === 'reveal') { label = 'Dépouillement'; sub = 'Les bulletins sont révélés un par un.'; }
-  else if (s.phase === 'result') { label = 'Résultat du conseil'; sub = ''; }
-  view.status.className = 'card status' + (out ? ' out' : '');
-  view.status.replaceChildren(
-    h('div', { class: 'f' }, 'F' + s.alive),
-    h('div', {}, h('div', { class: 'label' }, t && !t.submitted && !out ? h('span', { class: 'pulse' }) : null, label), h('div', { class: 'sub' }, sub)),
-  );
-  view.countdown.hidden = !(waiting && s.starts_at && Date.parse(s.starts_at) > Date.now() + offset);
-  tick();
-  renderFlow(s);
-
-  // Mon profil
-  view.me.replaceChildren(
-    portrait(s.me, 'l'),
-    h('div', {},
-      h('div', { class: 'who-label' }, 'Tu incarnes'),
-      h('div', { class: 'char' },
-        s.me.character ? charPortrait(s.me.character, s.me.character_v, 's') : null,
-        h('div', {}, h('div', { class: 'char-name' }, s.me.character || '—'), h('div', { class: 'discord' }, s.me.name)),
-      ),
-      out ? null : h('div', { class: 'tags' },
-        teamBadge(s.me.team, teamNames(s)),
-        s.me.immune ? h('span', { class: 'badge immune' }, '🛡 Immunisé au prochain conseil') : null,
-        s.me.extra_votes > 0 ? h('span', { class: 'badge votes' }, `+${s.me.extra_votes} vote${s.me.extra_votes > 1 ? 's' : ''} contre toi au conseil`) : null),
-    ),
-  );
-
-  // Épreuve : redessinée seulement si elle change.
-  const key = out || !t ? 'none' : `${t.id}:${t.submitted}`;
-  if (key !== trialKey) {
-    trialKey = key;
-    view.trial.replaceChildren();
-    if (key !== 'none') renderTrial(t);
+  view.notice.hidden = !out;
+  view.notice.textContent = out ? 'Tu as été éliminé(e). Tu peux continuer à suivre la speed.' : '';
+  if (scr.key !== screenKey) {
+    screenKey = scr.key;
+    view.body.replaceChildren(...[].concat(scr.build()).filter(Boolean));
   }
-
-  renderResults(s);
+  renderMe(s);
   renderRoster(s);
+  tick();
 }
 
-function renderTrial(t) {
-  const box = h('section', { class: 'card live trial' }, h('div', { class: 'card-title' }, 'Épreuve'), h('h3', {}, t.title));
-  view.trial.append(box);
-  if (t.submitted) {
-    box.className = 'card trial';
-    box.append(h('div', { class: 'done' }, h('span', { class: 'tick' }, '✓'), 'Ta réponse est enregistrée. Les résultats seront annoncés par l’organisateur.'));
-    return;
+// Petit rappel en haut à gauche : personnage, équipe, immunité, votes en plus.
+function renderMe(s) {
+  const m = s.me;
+  if (!s.started) { view.me.replaceChildren(); return; }
+  const out = m.status === 'eliminated';
+  view.me.replaceChildren(...[
+    pic(m, 'xs', out),
+    h('span', { class: 'me-name' }, nameOf(m)),
+    out ? h('span', { class: 'badge out' }, 'Éliminé(e)') : null,
+    out ? null : teamBadge(m.team, teamNames(s)),
+    !out && m.immune ? h('span', { class: 'badge immune' }, '🛡 Immunisé(e)') : null,
+    !out && m.extra_votes > 0 ? h('span', { class: 'badge votes' }, `+${m.extra_votes} vote${m.extra_votes > 1 ? 's' : ''}`) : null,
+  ].filter(Boolean));
+}
+
+// Une tuile carrée de joueur (vote, immunités, résultat).
+function tile(p, opts = {}) {
+  const out = !!opts.out;
+  const inner = [pic(p, '', out), h('div', { class: 'tile-n' }, nameOf(p)), p.character ? h('div', { class: 'tile-c' }, p.name) : null];
+  return opts.onclick
+    ? h('button', { type: 'button', class: 'tile', onclick: opts.onclick, 'aria-label': 'Voter contre ' + nameOf(p) }, inner)
+    : h('div', { class: 'tile' + (out ? ' out' : '') + (opts.big ? ' big' : '') }, inner);
+}
+
+// ---------- Écrans ----------
+function screenOf(s) {
+  const t = s.trial;
+  let ph = s.started ? s.phase : 'pregame';
+  if (ph === 'pregame' && s.started) ph = 'trial';
+  if (t && ph !== 'trial') ph = 'trial'; // une épreuve lancée passe toujours devant
+  const F = 'F' + s.alive;
+  switch (ph) {
+    case 'pregame': return {
+      key: `pre:${s.starts_at}:${s.me.character}:${s.me.character_v}:${s.me.photo_v}`,
+      title: s.title, sub: 'La speed n’a pas encore commencé.', build: () => pregameScreen(s),
+    };
+    case 'immunity': return {
+      key: 'imm:' + (s.immune_list || []).map(p => p.id + p.character_v).join(','),
+      title: `${F} - Immunités`, sub: s.me.immune ? 'Tu es immunisé(e) pour ce conseil !' : 'Ces joueurs ne peuvent pas être éliminés à ce conseil.',
+      build: () => tilesOrEmpty(s.immune_list, 'Personne n’est immunisé à ce conseil.'),
+    };
+    case 'talk': return {
+      key: 'talk:' + s.ends_at,
+      title: `${F} - Temps de parole`, sub: 'Rendez-vous sur Discord pour discuter avant le conseil !',
+      build: () => h('div', { class: 'big-timer huge', 'data-ends': s.ends_at || '' }, s.ends_at ? formatLeft(Date.parse(s.ends_at) - (Date.now() + offset)) : '—'),
+    };
+    case 'vote': return voteScreen(s, F);
+    case 'reveal': return revealScreen(s, F);
+    case 'result': return resultScreen(s);
+    default: return trialScreen(s, F);
   }
-  const type = window.SPEED_TYPES[t.type];
-  if (!type) { box.append(h('p', { class: 'error' }, 'Type d’épreuve inconnu. Recharge la page.')); return; }
-  const err = h('p', { class: 'error' });
-  const body = h('div', {});
-  box.append(body, err);
-  type.render(body, t.config || {}, async answer => {
-    err.textContent = '';
-    try {
-      await must(sb.rpc('speed_submit', { p_code: code, p_trial: t.id, p_answer: answer }));
-      await refresh();
-    } catch (e) { err.textContent = e.message; throw e; }
-  });
 }
 
-function renderResults(s) {
+function pregameScreen(s) {
+  const showCd = s.starts_at && Date.parse(s.starts_at) > Date.now() + offset;
+  return [
+    showCd ? h('div', { class: 'cd-big', 'data-starts': s.starts_at }) : h('div', { class: 'stage-soon' }, 'Bientôt'),
+    h('p', { class: 'muted' }, s.starts_at ? 'Début ' + formatDate(s.starts_at) + '.' : 'La date sera annoncée par l’organisateur.'),
+    h('p', { class: 'stage-text' }, WELCOME),
+    h('div', { class: 'stage-label' }, 'Ton personnage'),
+    tile(s.me, { big: true }),
+  ];
+}
+
+function trialScreen(s, F) {
+  const t = s.trial, r = s.results;
+  const key = `trial:${t ? t.id + ':' + t.submitted : ''}:${r ? r.id + ':' + (r.rows || []).length : ''}:${s.revealed}:${s.me.status}`;
+  return { key, title: `${F} - Épreuve`, sub: '', build: () => {
+    const panel = h('section', { class: 'panel' });
+    if (t && !t.submitted && s.me.status !== 'eliminated') {
+      const type = window.SPEED_TYPES[t.type];
+      const err = h('p', { class: 'error' });
+      const body = h('div', {});
+      panel.append(h('h2', { class: 'panel-title' }, t.title), body, err);
+      if (!type) err.textContent = 'Type d’épreuve inconnu. Recharge la page.';
+      else type.render(body, t.config || {}, async answer => {
+        err.textContent = '';
+        try { await must(sb.rpc('speed_submit', { p_code: code, p_trial: t.id, p_answer: answer })); await refresh(); }
+        catch (e) { err.textContent = e.message; throw e; }
+      });
+    } else if (t) {
+      panel.append(h('h2', { class: 'panel-title' }, t.title), h('div', { class: 'done', style: 'justify-content:center' }, h('span', { class: 'tick' }, '✓'),
+        s.me.status === 'eliminated' ? 'Les joueurs en vie passent l’épreuve.' : 'Ta réponse est enregistrée. Les résultats seront annoncés par l’organisateur.'));
+    } else if (r) {
+      panel.append(resultsBlock(s));
+    } else {
+      panel.classList.add('empty');
+      panel.append(h('p', { class: 'muted' }, 'L’épreuve va bientôt commencer. Reste sur cette page !'));
+    }
+    return panel;
+  } };
+}
+
+function resultsBlock(s) {
   const r = s.results;
-  if (!r) { view.results.replaceChildren(); return; }
-  const head = h('div', { class: 'card-title' }, h('span', {}, 'Résultats — ' + r.title));
-  // Cast caché : seulement sa propre place.
+  const head = h('h2', { class: 'panel-title' }, 'Résultats — ' + r.title);
   if (!s.revealed) {
     const mine = (r.rows || [])[0];
-    view.results.replaceChildren(h('section', { class: 'card' }, head, mine
-      ? h('div', { class: 'myrank' },
-          mine.rank ? h('div', { class: 'big' }, String(mine.rank), h('sup', {}, mine.rank === 1 ? 're' : 'e')) : h('div', { class: 'big' }, '—'),
-          h('div', {}, mine.rank ? `sur ${mine.of || r.count}${mine.team ? ' dans ' + mine.team : ` participant${(mine.of || r.count) > 1 ? 's' : ''}`}` : 'Pas de réponse envoyée', mine.submitted ? h('div', { class: 'muted small' }, 'Temps : ' + formatTime(mine.timeMs)) : null))
-      : h('p', { class: 'muted' }, 'Tu ne participais pas à cette épreuve.')));
-    return;
+    return h('div', {}, head, mine
+      ? h('div', { class: 'myrank', style: 'justify-content:center' },
+          h('div', { class: 'big' }, mine.rank ? [String(mine.rank), h('sup', {}, mine.rank === 1 ? 're' : 'e')] : '—'),
+          h('div', { style: 'text-align:left' }, mine.rank ? `sur ${mine.of || r.count}${mine.team ? ' dans ' + mine.team : ''}` : 'Pas de réponse envoyée',
+            mine.submitted ? h('div', { class: 'muted small' }, 'Temps : ' + formatTime(mine.timeMs)) : null))
+      : h('p', { class: 'muted' }, 'Tu ne participais pas à cette épreuve.'));
   }
   const byId = new Map((s.roster || []).map(p => [p.id, p]));
-  view.results.replaceChildren(h('section', { class: 'card' }, head,
-    h('table', {}, h('tbody', {}, (r.rows || []).flatMap((row, i, all) => {
-      const p = byId.get(row.id) || { id: row.id, name: row.name, character: row.character, status: 'eliminated' };
-      const head = row.team && (i === 0 || all[i - 1].team !== row.team)
-        ? [h('tr', { class: 'group' }, h('td', { colspan: '3' }, teamBadge(row.team, (r.rows || []).map(x => x.team))))] : [];
-      return [...head, h('tr', { class: (p.status === 'eliminated' ? 'out ' : '') + (row.id === s.me.id ? 'mine' : '') },
-        h('td', { class: 'num' }, row.rank ? ordinal(row.rank) : '—'),
-        h('td', {}, h('div', { class: 'who' }, charPortrait(p.character, p.character_v, 'xs', p.status === 'eliminated'), p.character || p.name)),
-        h('td', { class: 'r muted' }, row.submitted ? formatTime(row.timeMs) : 'pas de réponse'),
-      )];
-    })))));
+  return h('div', {}, head, h('table', {}, h('tbody', {}, (r.rows || []).flatMap((row, i, all) => {
+    const p = byId.get(row.id) || { id: row.id, name: row.name, character: row.character, status: 'eliminated' };
+    const groupHead = row.team && (i === 0 || all[i - 1].team !== row.team)
+      ? [h('tr', { class: 'group' }, h('td', { colspan: '3' }, teamBadge(row.team, all.map(x => x.team))))] : [];
+    return [...groupHead, h('tr', { class: (p.status === 'eliminated' ? 'out ' : '') + (row.id === s.me.id ? 'mine' : '') },
+      h('td', { class: 'num' }, row.rank ? ordinal(row.rank) : '—'),
+      h('td', {}, h('div', { class: 'who' }, pic(p, 'xs', p.status === 'eliminated'), nameOf(p))),
+      h('td', { class: 'r muted' }, row.submitted ? formatTime(row.timeMs) : 'pas de réponse'))];
+  }))));
 }
 
-function renderRoster(s) {
-  if (!s.revealed) {
-    view.roster.replaceChildren(h('div', { class: 'hidden-cast' }, h('span', { class: 'q' }, '?'),
-      h('div', {}, h('strong', { style: 'color:var(--ink)' }, 'Cast secret'), h('div', { class: 'small' }, `${s.size} participants. Le cast sera révélé plus tard.`))));
-    return;
-  }
-  const cell = p => h('div', { class: 'cell' + (p.status === 'eliminated' ? ' out' : '') },
-    p.character_v ? charPortrait(p.character, p.character_v, '', p.status === 'eliminated') : portrait(p),
-    h('div', { class: 'n' }, p.character || p.name, p.immune && p.status !== 'eliminated' ? ' 🛡' : ''),
-    h('div', { class: 'c' }, p.character ? p.name : ''),
+function tilesOrEmpty(list, empty) {
+  return list && list.length ? h('div', { class: 'tiles' }, list.map(p => tile(p))) : h('p', { class: 'muted' }, empty);
+}
+
+function voteScreen(s, F) {
+  const v = s.vote;
+  const out = s.me.status === 'eliminated' || !v;
+  const key = `vote:${s.round}:${out}:${v ? v.voted + ':' + v.candidates.map(p => p.id).join(',') : ''}`;
+  if (out) return { key, title: `${F} - Conseil`, sub: 'Le conseil est en train de voter…', build: () => [] };
+  if (v.voted) return { key, title: `${F} - Conseil`, sub: 'Ton bulletin est dans l’urne.', build: () => [
+    v.target ? h('div', { class: 'stage-label' }, 'Tu as voté contre') : null, v.target ? tile(v.target, { big: true }) : null,
+    h('p', { class: 'muted' }, 'Attends le dépouillement.')] };
+  return { key, title: `${F} - Conseil`, sub: 'Choisis le joueur que tu souhaites éliminer !',
+    build: () => v.candidates.length
+      ? h('div', { class: 'tiles' }, v.candidates.map(p => tile(p, { onclick: () => openBallot(s, p) })))
+      : h('p', { class: 'muted' }, 'Aucun joueur ne peut recevoir de vote.') };
+}
+
+function revealScreen(s, F) {
+  const r = s.reveal || { ballots: [], total: 0 };
+  const key = `rev:${s.round}:${r.ballots.length}:${r.total}:${pickedBallot}`;
+  return { key, title: `${F} - Conseil`, sub: 'Dépouillement', build: () => revealBody(r) };
+}
+
+function revealBody(r) {
+  const list = [...r.ballots].sort((a, b) => a.order - b.order);
+  const counts = new Map();
+  list.forEach(b => counts.set(b.target.id, { p: b.target, n: ((counts.get(b.target.id) || {}).n || 0) + 1 }));
+  const latest = list[list.length - 1];
+  const current = list.find(b => b.id === pickedBallot) || latest;
+  const big = h('div', { class: 'ballot-big' + (current && current === latest ? ' new' : '') });
+  if (!current) big.append(h('span', { class: 'muted' }, 'Les bulletins vont être révélés…'));
+  else if (current.kind === 'extra') big.append(h('span', { class: 'extra-stamp big' }, 'Vote supplémentaire'));
+  else { big.append(h('span', { class: 'muted small' }, '…')); ballotImg(current.id).then(src => { if (src) big.replaceChildren(h('img', { src, alt: 'Bulletin contre ' + nameOf(current.target) })); }); }
+  return h('div', { class: 'reveal-stage' },
+    h('aside', { class: 'tally-col' }, h('div', { class: 'tally-title' }, 'Total :'),
+      counts.size ? [...counts.values()].sort((a, b) => b.n - a.n).map(({ p, n }) => h('div', { class: 'tally-row' }, h('span', {}, nameOf(p)), h('b', {}, String(n))))
+        : h('div', { class: 'muted small' }, '—')),
+    h('div', { class: 'reveal-center' },
+      big,
+      current ? h('div', { class: 'ballot-for' }, 'Vote contre ' + nameOf(current.target)) : null,
+      h('div', { class: 'vote-count' }, `Vote ${current ? current.order : 0} / ${r.total}`),
+      list.length > 1 ? h('div', { class: 'thumbs' }, list.map(b => h('button', {
+        type: 'button', class: 'thumb' + (b === current ? ' on' : ''), title: 'Bulletin ' + b.order + ' : ' + nameOf(b.target),
+        onclick: () => { pickedBallot = b === latest ? null : b.id; screenKey = null; render(last); },
+      }, String(b.order)))) : null),
   );
+}
+
+function resultScreen(s) {
+  const list = s.eliminated_now || [];
+  const F = 'F' + (s.alive + list.length);
+  return { key: 'res:' + list.map(p => p.id).join(','), title: `${F} - Conseil`, sub: 'Résultat',
+    build: () => list.length
+      ? [h('div', { class: 'tiles' }, list.map(p => tile(p, { out: true, big: true }))),
+         h('p', { class: 'stage-text' }, list.map(nameOf).join(' et ') + (list.length > 1 ? ' ont été éliminés.' : ' a été éliminé(e).'))]
+      : h('p', { class: 'stage-text' }, 'Personne n’a été éliminé à ce conseil.') };
+}
+
+// ---------- Bulletin : écrire le nom à la souris ou au doigt ----------
+function openBallot(s, target) {
+  const W = 800, H = 400;
+  const canvas = h('canvas', { width: String(W), height: String(H), 'aria-label': 'Zone d’écriture du bulletin' });
+  const ctx = canvas.getContext('2d');
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#1b1830'; ctx.fillStyle = '#1b1830';
+  const ph = h('div', { class: 'ph' }, `Écris ici le nom de ${nameOf(target)}`);
+  const err = h('p', { class: 'error' });
+  let ink = 0, lastPt = null;
+  const pos = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  canvas.addEventListener('pointerdown', e => { e.preventDefault(); canvas.setPointerCapture(e.pointerId); lastPt = pos(e); ph.hidden = true; ctx.beginPath(); ctx.arc(lastPt[0], lastPt[1], 3.5, 0, Math.PI * 2); ctx.fill(); });
+  canvas.addEventListener('pointermove', e => {
+    if (!lastPt) return;
+    const p = pos(e);
+    ctx.beginPath(); ctx.moveTo(lastPt[0], lastPt[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+    ink += Math.hypot(p[0] - lastPt[0], p[1] - lastPt[1]); lastPt = p;
+  });
+  const up = () => { lastPt = null; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  const clear = () => { ctx.clearRect(0, 0, W, H); ink = 0; ph.hidden = false; };
+  const send = h('button', { type: 'button', class: 'accent', onclick: async () => {
+    err.textContent = '';
+    if (ink < 120) { err.textContent = 'Écris le nom en entier sur le bulletin.'; return; }
+    const outC = document.createElement('canvas'); outC.width = W; outC.height = H;
+    const o = outC.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, W, H); o.drawImage(canvas, 0, 0);
+    send.disabled = true;
+    try {
+      await must(sb.rpc('speed_vote', { p_code: code, p_target: target.id, p_ballot: outC.toDataURL('image/png') }));
+      close(); await refresh();
+    } catch (ex) { err.textContent = ex.message; send.disabled = false; }
+  } }, 'Déposer mon bulletin');
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  const overlay = h('div', { class: 'modal', onclick: e => { if (e.target === overlay) close(); } },
+    h('div', { class: 'sheet', role: 'dialog', 'aria-label': 'Bulletin de vote' },
+      h('div', { class: 'sheet-head' }, pic(target, 's'),
+        h('div', {}, h('div', { class: 't' }, `Bulletin de vote · Conseil n°${s.round}`), h('div', { class: 'who' }, 'Contre ' + nameOf(target)))),
+      h('p', { class: 'muted small', style: 'margin-bottom:10px' }, 'Écris son nom à la souris ou avec ton doigt. Ton bulletin restera anonyme.'),
+      h('div', { class: 'pad' }, h('div', { class: 'guide' }), ph, canvas),
+      err,
+      h('div', { class: 'actions' }, send, h('button', { type: 'button', onclick: clear }, 'Effacer'), h('button', { type: 'button', class: 'link', onclick: close }, 'Changer de joueur'))));
+  document.addEventListener('keydown', onKey);
+  document.body.append(overlay);
+}
+
+// ---------- Participants (une fois le cast révélé) ----------
+function renderRoster(s) {
+  if (!s.revealed || !s.roster) { view.roster.replaceChildren(); return; }
+  const toggle = h('button', { class: 'link', onclick: () => { rosterOpen = !rosterOpen; renderRoster(last); } }, rosterOpen ? 'Masquer les participants' : `Voir les participants (F${s.alive})`);
+  if (!rosterOpen) { view.roster.replaceChildren(toggle); return; }
   const names = teamNames(s);
   const teams = [...new Set(s.roster.filter(p => p.status !== 'eliminated').map(p => p.team).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   const groups = teams.length
     ? [...teams.map(tn => [teamBadge(tn, names), s.roster.filter(p => p.team === tn && p.status !== 'eliminated')]),
        [h('span', { class: 'badge out' }, 'Éliminés'), s.roster.filter(p => p.status === 'eliminated')]].filter(g => g[1].length)
     : [[null, s.roster]];
-  view.roster.replaceChildren(
-    h('div', { class: 'card-title' }, h('span', {}, 'Participants'), h('span', {}, `F${s.alive}`)),
-    ...groups.flatMap(([title, list]) => [title ? h('div', { class: 'team-title' }, title) : null, h('div', { class: 'roster' }, list.map(cell))]),
-  );
+  view.roster.replaceChildren(toggle, h('section', { class: 'roster-box' },
+    ...groups.flatMap(([title, list]) => [title ? h('div', { class: 'team-title' }, title) : null,
+      h('div', { class: 'tiles small' }, list.map(p => tile(p, { out: p.status === 'eliminated' })))]).filter(Boolean)));
 }
 
-// Date en toutes lettres, à l'heure du joueur.
+// ---------- Horloges ----------
 function formatDate(iso) {
   const d = new Date(iso);
   const day = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
   return `le ${day} à ${time}`;
 }
-
-// Décompte avant le début, mis à jour chaque seconde.
 function tick() {
-  if (!view || view.countdown.hidden || !last || !last.starts_at) return;
-  let left = Math.max(0, Math.floor((Date.parse(last.starts_at) - (Date.now() + offset)) / 1000));
-  if (left === 0) { view.countdown.hidden = true; refresh().catch(() => {}); return; }
-  const parts = [[Math.floor(left / 86400), 'jours'], [Math.floor(left / 3600) % 24, 'heures'], [Math.floor(left / 60) % 60, 'minutes'], [left % 60, 'secondes']];
-  view.countdown.replaceChildren(
-    h('div', { class: 'card-title' }, 'Début de la speed dans'),
-    h('div', { class: 'cd' }, parts.map(([n, u]) => h('div', { class: 'cd-box' }, h('b', {}, String(n).padStart(2, '0')), h('span', {}, u)))),
-  );
+  const now = Date.now() + offset;
+  document.querySelectorAll('.big-timer[data-ends]').forEach(el => { if (el.dataset.ends) el.textContent = formatLeft(Date.parse(el.dataset.ends) - now); });
+  document.querySelectorAll('.cd-big[data-starts]').forEach(el => {
+    const left = Math.max(0, Math.floor((Date.parse(el.dataset.starts) - now) / 1000));
+    if (left === 0) { el.removeAttribute('data-starts'); screenKey = null; refresh().catch(() => {}); return; }
+    const parts = [[Math.floor(left / 86400), 'jours'], [Math.floor(left / 3600) % 24, 'heures'], [Math.floor(left / 60) % 60, 'minutes'], [left % 60, 'secondes']];
+    el.replaceChildren(...parts.map(([n, u]) => h('div', { class: 'cd-unit' }, h('b', {}, String(n).padStart(2, '0')), h('span', {}, u))));
+  });
 }
 setInterval(tick, 1000);
 

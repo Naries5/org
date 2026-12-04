@@ -5,7 +5,7 @@ const FLOW_HINTS = {
   immunity: 'Les joueurs voient qui est immunisé. Donne les immunités dans le menu Joueurs.',
   talk: 'Les joueurs voient un compte à rebours : temps de parole sur Discord.',
   vote: 'Chaque joueur en vie choisit un joueur de son conseil et écrit son nom sur le bulletin.',
-  reveal: 'Le vote est fermé. Clique sur les bulletins pour les révéler un par un : les joueurs les voient apparaître.',
+  reveal: 'Le vote est fermé. Clique sur les bulletins pour les révéler un par un : les joueurs les voient apparaître. Marque ensuite qui est éliminé.',
   result: 'Les joueurs voient qui a été éliminé à ce conseil.',
 };
 const ballotCache = new Map();
@@ -33,6 +33,7 @@ function buildFlow() {
       onclick: () => {
         const msg = ph === 'vote' && ev().phase !== 'vote' ? `Ouvrir le conseil n°${(ev().round || 0) + 1} ? Les joueurs pourront voter.`
           : ph === 'reveal' ? 'Fermer le vote et passer au dépouillement ?'
+          : ph === 'result' ? (((ev().phase_data || {}).eliminated || []).length ? 'Annoncer le résultat ? Les joueurs marqués seront éliminés.' : 'Annoncer le résultat sans élimination ?')
           : ph === 'talk' ? `Lancer ${minutes.value} minutes de temps de parole ?` : null;
         act(setPhase(ph, ph === 'talk' ? parseInt(minutes.value, 10) || 10 : null), msg);
       },
@@ -126,9 +127,11 @@ function flowReveal() {
       h('div', { class: 'actions', style: 'margin-top:0' }, tally(all).map(([id, n]) => {
         const p = playerById(id);
         const done = eliminatedNow.includes(id);
-        return h('button', { class: 'small ' + (done ? '' : 'danger'), disabled: done || p.status !== 'alive',
-          onclick: () => eliminateNow(p) }, done ? `${p.name} éliminé(e) ✓` : `Éliminer ${p.name} (${n} vote${n > 1 ? 's' : ''})`);
+        return h('button', { class: 'small ' + (done ? 'on' : 'danger'), disabled: p.status !== 'alive',
+          title: done ? 'Cliquer pour annuler' : '', onclick: () => eliminateNow(p) },
+          done ? `${p.name} sera éliminé(e) ✓ (annuler)` : `Éliminer ${p.name} (${n} vote${n > 1 ? 's' : ''})`);
       })),
+      h('p', { class: 'note' }, 'L’élimination n’est visible et appliquée qu’au passage à « Résultat ».'),
     );
   });
 }
@@ -152,13 +155,12 @@ function ballotCard(v, shown) {
     voter ? h('div', { class: 'tag' }, 'de ' + voter.name) : null);
 }
 
+// Marque (ou démarque) un joueur à éliminer : appliqué seulement au passage à « Résultat ».
 async function eliminateNow(p) {
-  await act(async () => {
-    await must(sb.from('speed_players').update({ status: 'eliminated', immune: false, extra_votes: 0 }).eq('id', p.id));
-    const data = { ...(ev().phase_data || {}) };
-    data.eliminated = [...new Set([...(data.eliminated || []), p.id])];
-    await must(sb.from('speed_events').update({ phase_data: data }).eq('id', eventId));
-  }, `Éliminer ${p.name} ? Les joueurs le verront à l’étape « Résultat ».`);
+  const data = { ...(ev().phase_data || {}) };
+  const marked = (data.eliminated || []).includes(p.id);
+  data.eliminated = marked ? data.eliminated.filter(id => id !== p.id) : [...(data.eliminated || []), p.id];
+  await act(() => must(sb.from('speed_events').update({ phase_data: data }).eq('id', eventId)));
 }
 
 function flowResult() {
@@ -166,7 +168,7 @@ function flowResult() {
   return h('section', { class: 'card' },
     h('div', { class: 'card-title' }, 'Éliminé(s) à ce conseil'),
     ids.length ? h('div', { class: 'roster' }, ids.map(id => { const p = playerById(id); return h('div', { class: 'cell out' }, p.character && charV(p.character) ? charPortrait(p.character, charV(p.character), '', true) : portrait(p), h('div', { class: 'n' }, p.character || p.name), h('div', { class: 'c' }, p.name)); }))
-      : h('p', { class: 'muted' }, 'Personne n’a été éliminé : élimine depuis l’étape « Dépouillement ».'),
+      : h('p', { class: 'muted' }, 'Personne n’a été éliminé : marque l’éliminé à l’étape « Dépouillement », puis reviens ici.'),
     h('div', { class: 'actions' },
       h('button', { class: 'accent', onclick: () => act(async () => {
         await must(sb.from('speed_players').update({ immune: false, extra_votes: 0 }).eq('event_id', eventId));
