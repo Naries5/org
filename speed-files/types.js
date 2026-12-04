@@ -43,6 +43,59 @@
     { key: 'video', label: 'Vidéo d’explication : lien YouTube ou fichier .mp4 (facultatif, ajoutable plus tard)', kind: 'text' },
   ];
 
+  // Dictionnaire français (mots sans accents, 3 à 16 lettres), chargé à la demande.
+  let dictPromise = null;
+  window.SPEED_DICT = {
+    set: null,
+    load() {
+      if (!dictPromise) dictPromise = fetch('/speed-files/dict-fr.txt?v=1').then(r => { if (!r.ok) throw new Error('Dictionnaire introuvable.'); return r.text(); })
+        .then(txt => (window.SPEED_DICT.set = new Set(txt.split('\n'))))
+        .catch(e => { dictPromise = null; throw e; });
+      return dictPromise;
+    },
+  };
+  const plain = w => String(w || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z]/g, '');
+  // Grille : chaîne de n*n lettres. Chemin de cases voisines (diagonales comprises), chaque case une seule fois.
+  const gridOf = c => String(c.grid || '').toUpperCase().replace(/[^A-Z]/g, '');
+  function pathFor(grid, word) {
+    const n = Math.round(Math.sqrt(grid.length)), W = word.toUpperCase();
+    if (!n || n * n !== grid.length) return null;
+    const used = new Array(grid.length).fill(false), path = [];
+    const dfs = (i, k) => {
+      if (grid[i] !== W[k]) return false;
+      used[i] = true; path.push(i);
+      if (k === W.length - 1) return true;
+      const r = Math.floor(i / n), col = i % n;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const rr = r + dr, cc = col + dc, j = rr * n + cc;
+        if ((dr || dc) && rr >= 0 && rr < n && cc >= 0 && cc < n && !used[j] && dfs(j, k + 1)) return true;
+      }
+      used[i] = false; path.pop();
+      return false;
+    };
+    for (let i = 0; i < grid.length; i++) if (dfs(i, 0)) return path.slice();
+    return null;
+  }
+  const wordPoints = w => w.length <= 3 ? 1 : w.length === 4 ? 2 : w.length === 5 ? 3 : w.length === 6 ? 5 : 8;
+  // Tirage au hasard, pondéré par la fréquence des lettres en français (sans Q, K, W)
+  const FREQ = 'EEEEEEEEEEEEAAAAAAAAIIIIIIISSSSSSSNNNNNNNRRRRRRTTTTTTOOOOOOLLLLLUUUUUDDDCCCMMMPPGBVHFJXYZ';
+  const randomGrid = n => { let g = ''; for (let i = 0; i < n * n; i++) g += FREQ[Math.floor(Math.random() * FREQ.length)]; return g; };
+  // Tous les mots possibles d'une grille (pour choisir une bonne grille et pour l'admin)
+  const wordsCache = new Map();
+  function allWords(grid, dict) {
+    if (wordsCache.has(grid)) return wordsCache.get(grid);
+    const have = new Set(grid.toLowerCase());
+    const out = [];
+    outer: for (const w of dict) {
+      if (w.length > grid.length) continue;
+      for (const ch of w) if (!have.has(ch)) continue outer;
+      if (pathFor(grid, w)) out.push(w);
+    }
+    wordsCache.set(grid, out);
+    return out;
+  }
+  const fmtGrid = g => { const n = Math.round(Math.sqrt(g.length)); return g.match(new RegExp(`.{1,${n}}`, 'g')).join(' '); };
+
   window.SPEED_TYPES = {
     // Deux recherches Google : laquelle a été la plus recherchée ?
     plus_recherche: {
@@ -126,6 +179,130 @@
             h('div', { class: 'duel-row' }, btnA, h('span', { class: 'duel-or' }, 'ou'), btnB));
         };
         if (!pairs.length) box.append(h('p', {}, 'Aucune paire.')); else show();
+      },
+    },
+    // Grille de lettres : relier des lettres voisines pour former le plus de mots possible en un temps limité.
+    grille_mots: {
+      label: 'Grille de mots (lettres voisines, façon Boggle)',
+      needsDict: true,
+      fields: [
+        { key: 'size', label: 'Taille de la grille', kind: 'select', options: [['4', '4 × 4'], ['5', '5 × 5']] },
+        { key: 'grid', label: 'Lettres de la grille, ligne par ligne (ex. : MAIS ORTE LUNA PIED). Laisse vide pour tirer une bonne grille au hasard.', kind: 'text' },
+        { key: 'minutes', label: 'Durée (compte à partir du clic sur « Débuter l’épreuve »)', kind: 'select', options: [['3', '3 minutes'], ['2', '2 minutes'], ['4', '4 minutes'], ['5', '5 minutes']] },
+      ],
+      // Avant l'enregistrement : tire une grille riche si aucune n'est donnée
+      async prepare(c) {
+        const n = Number(c.size) || 4;
+        if (gridOf(c)) { c.grid = fmtGrid(gridOf(c)); return; }
+        const dict = await window.SPEED_DICT.load();
+        const words = dict;
+        let best = null, bestN = -1;
+        for (let k = 0; k < 40; k++) {
+          const g = randomGrid(n);
+          const found = allWords(g, words).length;
+          if (found > bestN) { best = g; bestN = found; }
+        }
+        c.grid = fmtGrid(best);
+      },
+      validate(c) {
+        const g = gridOf(c), n = Number(c.size) || 4;
+        if (g.length !== n * n) return `La grille doit avoir ${n * n} lettres (${n} lignes de ${n}). Il y en a ${g.length}.`;
+      },
+      publicConfig: c => ({ grid: gridOf(c), minutes: Number(c.minutes) || 3 }),
+      score(c, answer) {
+        const g = gridOf(c), dict = window.SPEED_DICT.set;
+        const words = [...new Set((Array.isArray(answer) ? answer : []).map(plain))].filter(w => w.length >= 3 && pathFor(g, w) && (!dict || dict.has(w)));
+        const pts = words.reduce((a, w) => a + wordPoints(w), 0);
+        return { score: pts, detail: `${pts} pts · ${words.length} mot${words.length > 1 ? 's' : ''}` };
+      },
+      formatAnswer(c, answer) {
+        const g = gridOf(c), dict = window.SPEED_DICT.set;
+        return [...new Set((Array.isArray(answer) ? answer : []).map(plain))]
+          .map(w => (pathFor(g, w) && (!dict || dict.has(w)) ? '' : '✗ ') + w).join(' · ');
+      },
+      // Pas d'« erreurs » ici : on montre au joueur les plus longs mots qu'il a ratés.
+      mistakes(c, answer) {
+        const dict = window.SPEED_DICT.set; if (!dict) return null;
+        const mine = new Set((Array.isArray(answer) ? answer : []).map(plain));
+        const g = gridOf(c);
+        return allWords(g, dict).filter(w => !mine.has(w)).sort((a, b) => b.length - a.length || a.localeCompare(b)).slice(0, 8)
+          .map(w => ({ missed: w.toUpperCase(), points: wordPoints(w) }));
+      },
+      // ctx.startedAt : heure (locale) du clic « Débuter » ; le chrono en découle, même après un rechargement.
+      render(root, config, submit, memo, ctx) {
+        const grid = String(config.grid || ''), n = Math.round(Math.sqrt(grid.length));
+        const limit = (Number(config.minutes) || 3) * 60000;
+        const endAt = ((ctx && ctx.startedAt) || Date.now()) + limit;
+        const found = (memo && memo.get()) || [];
+        let sent = false, path = [], dragging = false;
+        const box = h('div', { class: 'wg' });
+        root.append(box);
+        const dict = window.SPEED_DICT.set;
+        const timer = h('div', { class: 'wg-timer' });
+        const total = h('div', { class: 'wg-total' });
+        const current = h('div', { class: 'wg-current' }, ' ');
+        const msg = h('div', { class: 'wg-msg' }, ' ');
+        const list = h('div', { class: 'wg-list' });
+        const cells = [...grid].map((L, i) => h('button', { type: 'button', class: 'wg-cell', 'data-i': String(i) }, L));
+        const board = h('div', { class: 'wg-board', style: `grid-template-columns:repeat(${n},1fr)` }, cells);
+        const input = h('input', { type: 'text', class: 'wg-input', placeholder: 'ou tape un mot puis Entrée', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
+        const refresh = () => {
+          const pts = found.reduce((a, w) => a + wordPoints(w), 0);
+          total.textContent = `${pts} pts · ${found.length} mot${found.length > 1 ? 's' : ''}`;
+          list.replaceChildren(...found.slice().reverse().map(w => h('span', { class: 'wg-word' }, w.toUpperCase(), h('sup', {}, '+' + wordPoints(w)))));
+        };
+        const say = (text, cls) => { msg.textContent = text; msg.className = 'wg-msg ' + (cls || ''); };
+        const highlight = () => {
+          cells.forEach((c, i) => c.classList.toggle('on', path.includes(i)));
+          current.textContent = path.map(i => grid[i]).join('') || ' ';
+        };
+        const tryWord = raw => {
+          const w = plain(raw);
+          if (sent) return;
+          if (w.length < 3) return say('3 lettres minimum', 'ko');
+          if (found.includes(w)) return say(`${w.toUpperCase()} : déjà trouvé`, 'ko');
+          if (!pathFor(grid, w)) return say(`${w.toUpperCase()} : impossible dans la grille`, 'ko');
+          if (dict && !dict.has(w)) return say(`${w.toUpperCase()} : pas dans le dictionnaire`, 'ko');
+          found.push(w); if (memo) memo.set(found);
+          say(`${w.toUpperCase()} +${wordPoints(w)}`, 'ok'); refresh();
+        };
+        // Tracé à la souris ou au doigt : case voisine suivante, retour en arrière en revenant sur l'avant-dernière
+        const near = (a, b) => Math.abs(Math.floor(a / n) - Math.floor(b / n)) <= 1 && Math.abs(a % n - b % n) <= 1;
+        const enter = i => {
+          if (!dragging || i == null) return;
+          if (path[path.length - 2] === i) { path.pop(); return highlight(); }
+          if (path.includes(i) || (path.length && !near(path[path.length - 1], i))) return;
+          path.push(i); highlight();
+        };
+        const cellAt = e => { const el = document.elementFromPoint(e.clientX, e.clientY); const c = el && el.closest && el.closest('.wg-cell'); return c ? Number(c.dataset.i) : null; };
+        board.addEventListener('pointerdown', e => { const i = cellAt(e); if (i == null || sent) return; e.preventDefault(); dragging = true; path = []; enter(i); });
+        board.addEventListener('pointermove', e => { if (dragging) { e.preventDefault(); enter(cellAt(e)); } });
+        const up = () => { if (!dragging) return; dragging = false; const w = path.map(i => grid[i]).join(''); path = []; highlight(); if (w.length) tryWord(w); };
+        window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tryWord(input.value); input.value = ''; } });
+        const finish = () => {
+          if (sent) return; sent = true; clearInterval(tick);
+          window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+          box.replaceChildren(h('p', { class: 'duel-q' }, 'Temps écoulé ! Envoi de tes mots…'));
+          submit(found).catch(() => { sent = false; box.replaceChildren(h('p', { class: 'duel-q' }, 'L’envoi a échoué.'),
+            h('div', { class: 'actions', style: 'justify-content:center' }, h('button', { class: 'primary', onclick: finish }, 'Réessayer'))); });
+        };
+        const tick = setInterval(() => {
+          if (!box.isConnected) return clearInterval(tick);
+          const left = endAt - Date.now();
+          if (left <= 0) return finish();
+          const s = Math.ceil(left / 1000);
+          timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+          timer.classList.toggle('low', s <= 15);
+        }, 200);
+        box.append(
+          h('div', { class: 'wg-top' }, timer, total),
+          h('div', { class: 'wg-main' },
+            h('div', { class: 'wg-left' }, current, board, input, msg,
+              h('div', { class: 'actions', style: 'justify-content:center' }, h('button', { type: 'button', onclick: () => { if (confirm('Envoyer tes mots maintenant ? Tu ne pourras plus en ajouter.')) finish(); } }, 'J’ai fini, envoyer'))),
+            h('div', { class: 'wg-right' }, h('div', { class: 'stage-label', style: 'margin-top:0' }, 'Tes mots'), list)));
+        refresh();
+        if (endAt - Date.now() <= 0) finish();
       },
     },
     // Type de test, pour vérifier que tout fonctionne. Les vraies épreuves viendront s'ajouter ici.

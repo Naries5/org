@@ -628,3 +628,23 @@ button.shield.on { filter: none; opacity: 1; }
 .mistakes .m-ok { color: #1e8449; font-weight: 600; }
 @media (max-width: 600px) { .mistakes li { grid-template-columns: 1fr; gap: 2px; } }
 #new-version { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 50; }
+
+/* Épreuve « grille de mots » */
+.wg-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.wg-timer { font: 800 44px/1 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.wg-timer.low { color: #c0392b; }
+.wg-total { font-weight: 700; font-size: 18px; }
+.wg-main { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 32px; align-items: start; }
+.wg-left { display: flex; flex-direction: column; gap: 12px; }
+.wg-current { text-align: center; font: 800 26px/1.2 Archivo, system-ui, sans-serif; letter-spacing: .08em; min-height: 32px; }
+.wg-board { display: grid; gap: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.wg-cell { aspect-ratio: 1; border-radius: 10px; border: 2px solid #d9d4c7; background: #f7f3ea; color: #1b1830; font: 800 30px/1 Archivo, system-ui, sans-serif; cursor: pointer; padding: 0; touch-action: none; }
+.wg-cell.on { background: #1b1830; border-color: #1b1830; color: #fff; }
+.wg-input { text-transform: uppercase; text-align: center; letter-spacing: .06em; }
+.wg-msg { text-align: center; min-height: 22px; font-weight: 600; }
+.wg-msg.ok { color: #1e8449; }
+.wg-msg.ko { color: #c0392b; }
+.wg-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.wg-word { padding: 5px 10px; border-radius: 8px; background: rgba(0, 0, 0, .05); font-weight: 600; letter-spacing: .03em; }
+.wg-word sup { color: #1e8449; margin-left: 3px; font-size: 11px; }
+@media (max-width: 760px) { .wg-main { grid-template-columns: 1fr; } .wg-cell { font-size: 26px; } }

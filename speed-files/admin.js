@@ -155,6 +155,10 @@ async function load() {
   const votes = evRow && evRow.round > 0
     ? await must(sb.from('speed_votes').select('id,round,team,voter_id,target_id,kind,revealed_at,reveal_order,created_at').eq('event_id', eventId).eq('round', evRow.round).order('created_at'))
     : [];
+  // Épreuves corrigées avec le dictionnaire (grille de mots) : on le charge avant de calculer les classements
+  if (trials.some(t => t.status !== 'draft' && TYPES[t.type] && TYPES[t.type].needsDict) && !window.SPEED_DICT.set) {
+    try { await window.SPEED_DICT.load(); } catch (e) { showErr(e); }
+  }
   state = { players, trials, subs, chars, votes };
   // Classements publiés avant l'ajout du score et des erreurs : on les complète une fois.
   const old = trials.filter(t => t.status === 'published' && Array.isArray(t.results) && t.results.some(r => r.submitted && !('detail' in r)));
@@ -705,6 +709,10 @@ $('#trial-form').addEventListener('submit', async e => {
     config[el.dataset.key] = el.dataset.kind === 'lines' ? el.value.split('\n').map(s => s.trim()).filter(Boolean)
       : el.dataset.kind === 'check' ? el.checked
       : el.value.trim();
+  }
+  if (type.prepare) {
+    const btn = $('#trial-form button[type=submit]'); btn.disabled = true; flash('Préparation de l’épreuve…');
+    try { await type.prepare(config); } catch (err) { return showErr(err); } finally { btn.disabled = false; }
   }
   const msg = type.validate ? type.validate(config) : null;
   if (msg) return showErr(new Error(msg));

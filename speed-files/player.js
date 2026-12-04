@@ -216,12 +216,16 @@ function trialScreen(s, F) {
       panel.append(h('h2', { class: 'panel-title' }, t.title), body, err);
       const memoKey = `speed-memo-${t.id}-${code}`;
       const memo = { get: () => { try { return JSON.parse(store.get('localStorage', memoKey)); } catch { return null; } }, set: v => store.set('localStorage', memoKey, JSON.stringify(v)) };
-      if (!type) err.textContent = 'Type d’épreuve inconnu. Recharge la page.';
-      else type.render(body, t.config || {}, async answer => {
+      const go = () => type.render(body, t.config || {}, async answer => {
         err.textContent = '';
         try { await must(sb.rpc('speed_submit', { p_code: code, p_trial: t.id, p_answer: answer })); store.del('localStorage', memoKey); await refresh(); }
         catch (e) { err.textContent = e.message; throw e; }
-      }, memo);
+      }, memo, { startedAt: ts(t.my_start) - offset });
+      if (!type) err.textContent = 'Type d’épreuve inconnu. Recharge la page.';
+      else if (type.needsDict && !window.SPEED_DICT.set) {
+        body.append(h('p', { class: 'muted', style: 'text-align:center' }, 'Chargement du dictionnaire…'));
+        window.SPEED_DICT.load().then(() => { body.replaceChildren(); go(); }).catch(e => { err.textContent = e.message + ' Recharge la page.'; });
+      } else go();
     } else if (t) {
       panel.append(h('h2', { class: 'panel-title' }, t.title), h('div', { class: 'done', style: 'justify-content:center' }, h('span', { class: 'tick' }, '✓'),
         s.me.status === 'eliminated' ? 'Les joueurs en vie passent l’épreuve.' : 'Ta réponse est enregistrée. Les résultats seront annoncés par l’organisateur.'));
@@ -243,18 +247,24 @@ function trialScreen(s, F) {
 // Écran d'accueil de l'épreuve : règles, vidéo d'explication, puis « Débuter l'épreuve » (le chrono part à ce clic).
 function trialIntro(t, video) {
   const c = t.config || {};
+  const type = window.SPEED_TYPES[t.type];
+  const needsDict = !!(type && type.needsDict);
+  if (needsDict) window.SPEED_DICT.load().catch(() => {});  // préchargé pendant la lecture des règles
   const err = h('p', { class: 'error' });
   const btn = h('button', { class: 'accent start-btn', onclick: async () => {
     if (!confirm('Prêt(e) ? Le chrono démarre dès maintenant.')) return;
     btn.disabled = true; err.textContent = '';
-    try { await must(sb.rpc('speed_trial_start', { p_code: code, p_trial: t.id })); await refresh(); }
-    catch (e) { err.textContent = e.message; btn.disabled = false; }
+    try {
+      if (needsDict) { btn.textContent = 'Chargement…'; await window.SPEED_DICT.load(); }
+      await must(sb.rpc('speed_trial_start', { p_code: code, p_trial: t.id })); await refresh();
+    }
+    catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = 'Débuter l’épreuve'; }
   } }, 'Débuter l’épreuve');
   return h('div', { class: 'intro' },
     h('h2', { class: 'panel-title' }, t.title),
     video ? videoEmbed(video) : null,
     c.rules ? h('p', { class: 'intro-rules' }, c.rules) : null,
-    h('p', { class: 'muted small', style: 'text-align:center' }, 'Le chrono démarre quand tu cliques. En cas d’égalité, le plus rapide gagne.'),
+    h('p', { class: 'muted small', style: 'text-align:center' }, c.minutes ? `Tu as ${c.minutes} minutes à partir de ton clic. Le meilleur score gagne.` : 'Le chrono démarre quand tu cliques. En cas d’égalité, le plus rapide gagne.'),
     h('div', { style: 'text-align:center' }, btn), err);
 }
 
@@ -300,6 +310,9 @@ function scoreText(row) {
 function mistakesBlock(row) {
   if (!row || !row.submitted || !Array.isArray(row.mistakes)) return null;
   const head = h('div', { class: 'stage-label' }, `Ton score : ${scoreText(row)}`);
+  if (row.mistakes.length && row.mistakes[0].missed) return h('div', { class: 'mistakes' }, head,
+    h('p', { class: 'muted small' }, 'Les plus longs mots que tu aurais pu trouver :'),
+    h('div', { class: 'wg-list' }, row.mistakes.map(m => h('span', { class: 'wg-word' }, m.missed, h('sup', {}, '+' + m.points)))));
   if (!row.mistakes.length) return h('div', { class: 'mistakes' }, head, h('p', { class: 'muted' }, 'Aucune erreur, sans-faute !'));
   return h('div', { class: 'mistakes' }, head,
     h('p', { class: 'muted small' }, row.mistakes.length === 1 ? 'Ton erreur :' : `Tes ${row.mistakes.length} erreurs :`),
