@@ -66,7 +66,27 @@ let charLoader = null;  // (nomPersonnage) => Promise<dataURL|null>
 
 function lazyImage(box, key, load) {
   if (!photoCache.has(key)) photoCache.set(key, load().catch(() => { photoCache.delete(key); return null; }));
-  photoCache.get(key).then(src => { if (src) box.replaceChildren(h('img', { src, alt: '' })); });
+  photoCache.get(key).then(src => { if (src) box.replaceChildren(framedImg(src)); });
+}
+
+// Cadrage d'une image en lien (AniList) : stocké dans l'adresse, ex. …png#x=50&y=15&z=1.4
+// x, y : point gardé au centre du cadrage (en %) ; z : zoom.
+function parseFrame(src) {
+  const m = /#x=([\d.]+)&y=([\d.]+)&z=([\d.]+)$/.exec(String(src || ''));
+  return m ? { x: +m[1], y: +m[2], z: +m[3] } : null;
+}
+function withFrame(src, f) {
+  return String(src).replace(/#.*$/, '') + `#x=${f.x.toFixed(1)}&y=${f.y.toFixed(1)}&z=${f.z.toFixed(2)}`;
+}
+function applyFrame(img, f) {
+  if (!f) return img;
+  img.style.objectPosition = `${f.x}% ${f.y}%`;
+  img.style.transformOrigin = `${f.x}% ${f.y}%`;
+  img.style.transform = `scale(${f.z})`;
+  return img;
+}
+function framedImg(src) {
+  return applyFrame(h('img', { src, alt: '' }), parseFrame(src));
 }
 
 // Photo de profil du joueur (faite par l'organisateur) ; grisée et barrée si éliminé.

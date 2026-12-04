@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=3">
+  <link rel="stylesheet" href="/speed-files/style.css?v=4">
 </head>
 <body>
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
@@ -86,7 +86,10 @@
               <label>Photo de profil (faite par toi)</label>
               <div class="photo-pick">
                 <div class="portrait m" id="p-preview"><span>?</span></div>
-                <input id="p-photo" type="file" accept="image/*">
+                <div>
+                  <input id="p-photo" type="file" accept="image/*">
+                  <div class="actions" style="margin-top:6px"><button type="button" class="small" id="p-recrop">Recadrer</button></div>
+                </div>
               </div>
             </div>
             <div>
@@ -94,7 +97,7 @@
               <div class="photo-pick">
                 <div class="portrait m" id="c-preview"><span>?</span></div>
                 <div>
-                  <div class="row"><button type="button" class="small" id="c-search">Chercher sur AniList</button><input id="c-photo" type="file" accept="image/*" aria-label="Ou importer une image"></div>
+                  <div class="row" style="flex-wrap:wrap"><button type="button" class="small" id="c-search">Chercher sur AniList</button><button type="button" class="small" id="c-recrop">Recadrer</button><input id="c-photo" type="file" accept="image/*" aria-label="Ou importer une image"></div>
                   <p class="note" id="c-note">Choisis un personnage.</p>
                 </div>
               </div>
@@ -159,8 +162,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=3"></script>
+  <script src="/speed-files/common.js?v=4"></script>
   <script src="/speed-files/types.js?v=2"></script>
-  <script src="/speed-files/admin.js?v=3"></script>
+  <script src="/speed-files/admin.js?v=4"></script>
 </body>
 </html>

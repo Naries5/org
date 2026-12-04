@@ -13,6 +13,7 @@ let timer = null;
 let editingId = null;     // joueur en cours de modification
 let pendingPhoto = null;  // photo de profil choisie, pas encore envoyée
 let pendingChar = null;   // image de personnage choisie, pas encore envoyée
+let pendingPhotoRaw = null, pendingCharRaw = null; // originaux, pour recadrer à nouveau
 
 photoLoader = async id => (await must(sb.from('speed_players').select('photo').eq('id', id).single())).photo;
 charLoader = async name => (await must(sb.from('speed_characters').select('photo').eq('name', name).single())).photo;
@@ -289,10 +290,10 @@ async function searchAnilist(name) {
     if (seq !== anilistSeq) return;
     box.replaceChildren(...(list.length ? list.slice(0, 8).map(c => h('button', {
       type: 'button', title: c.media,
-      onclick: () => {
-        pendingChar = c.img;
-        setPreview('c-preview', h('div', { class: 'portrait m char' }, h('img', { src: c.img, alt: '' })));
-        $('#c-note').textContent = 'Image AniList choisie, enregistrée avec le joueur.';
+      onclick: async () => {
+        const f = await openCropper(c.img, { x: 50, y: 15, z: 1 });
+        if (!f) return;
+        setCharPending(withFrame(c.img, f), 'Image AniList choisie, enregistrée avec le joueur.');
         box.replaceChildren();
       },
     }, h('img', { src: c.img, alt: '', loading: 'lazy' }), h('div', { class: 'an' }, c.name), h('div', { class: 'am' }, c.media))) : [h('p', { class: 'msg' }, 'Aucun personnage trouvé sur AniList.')]));
@@ -304,7 +305,7 @@ $('#c-search').addEventListener('click', () => searchAnilist($('#p-char').value.
 const KNOWN = new Set([...document.querySelectorAll('#characters option')].map(o => o.value));
 
 function resetPlayerForm() {
-  editingId = null; pendingPhoto = null; pendingChar = null;
+  editingId = null; pendingPhoto = null; pendingChar = null; pendingPhotoRaw = null; pendingCharRaw = null;
   $('#player-form').reset();
   $('#c-results').replaceChildren();
   setPreview('p-preview', h('div', { class: 'portrait m' }, h('span', {}, '?')));
@@ -327,25 +328,148 @@ function editPlayer(p) {
   $('#p-name').focus();
 }
 $('#p-cancel').addEventListener('click', resetPlayerForm);
-$('#p-char').addEventListener('input', () => { pendingChar = null; updateCharPreview(true); });
+$('#p-char').addEventListener('input', () => { pendingChar = null; pendingCharRaw = null; updateCharPreview(true); });
 $('#p-photo').addEventListener('change', async e => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    pendingPhoto = await resizeImage(file);
-    $('#p-preview').replaceChildren(h('img', { src: pendingPhoto, alt: '' }));
+    const raw = await loadFile(file);
+    const f = await openCropper(raw, { x: 50, y: 50, z: 1 });
+    e.target.value = '';
+    if (!f) return;
+    pendingPhotoRaw = raw;
+    setPhotoPending(await cropToDataUrl(raw, f));
   } catch (ex) { showErr(ex); }
 });
 $('#c-photo').addEventListener('change', async e => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    pendingChar = await resizeImage(file, 400, 'top');
-    setPreview('c-preview', h('div', { class: 'portrait m' }, h('img', { src: pendingChar, alt: '' })));
-    $('#c-results').replaceChildren();
-    $('#c-note').textContent = 'Nouvelle image, enregistrée avec le joueur.';
+    const raw = await loadFile(file);
+    const f = await openCropper(raw, { x: 50, y: 20, z: 1 });
+    e.target.value = '';
+    if (!f) return;
+    pendingCharRaw = raw;
+    setCharPending(await cropToDataUrl(raw, f), 'Nouvelle image, enregistrée avec le joueur.');
   } catch (ex) { showErr(ex); }
 });
+// Recadrer la photo de profil (nouvelle ou déjà enregistrée).
+$('#p-recrop').addEventListener('click', async () => {
+  try {
+    const raw = pendingPhotoRaw || (editingId && (state.players.find(x => x.id === editingId) || {}).photo_v ? await photoLoader(editingId) : null);
+    if (!raw) return showErr(new Error('Ajoute d’abord une photo de profil.'));
+    const f = await openCropper(raw, { x: 50, y: 50, z: 1 });
+    if (!f) return;
+    pendingPhotoRaw = raw;
+    setPhotoPending(await cropToDataUrl(raw, f));
+  } catch (ex) { showErr(ex); }
+});
+// Recadrer l'image du personnage (lien AniList : cadrage enregistré ; fichier : image recoupée).
+$('#c-recrop').addEventListener('click', async () => {
+  try {
+    const name = $('#p-char').value.trim();
+    const src = pendingCharRaw || pendingChar || (name && charV(name) ? await charLoader(name) : null);
+    if (!src) return showErr(new Error('Choisis d’abord une image pour ce personnage.'));
+    const isLink = /^https:/.test(src);
+    const f = await openCropper(src, isLink ? (parseFrame(src) || { x: 50, y: 15, z: 1 }) : { x: 50, y: 50, z: 1 });
+    if (!f) return;
+    if (isLink) setCharPending(withFrame(src, f), 'Nouveau cadrage, enregistré avec le joueur.');
+    else { pendingCharRaw = src; setCharPending(await cropToDataUrl(src, f), 'Nouveau cadrage, enregistré avec le joueur.'); }
+  } catch (ex) { showErr(ex); }
+});
+function setPhotoPending(src) {
+  pendingPhoto = src;
+  setPreview('p-preview', h('div', { class: 'portrait m' }, framedImg(src)));
+}
+function setCharPending(src, note) {
+  pendingChar = src;
+  setPreview('c-preview', h('div', { class: 'portrait m char' }, framedImg(src)));
+  $('#c-note').textContent = note;
+}
+
+// ---------- Recadrage ----------
+// Ouvre la fenêtre de recadrage. Renvoie { x, y, z } ou null si annulé.
+function openCropper(src, start) {
+  return new Promise(resolve => {
+    const f = { ...(start || { x: 50, y: 50, z: 1 }) };
+    const img = h('img', { src: String(src).replace(/#.*$/, ''), alt: '', draggable: 'false' });
+    const frame = h('div', { class: 'crop-frame', title: 'Fais glisser pour placer l’image' }, img);
+    const zoom = h('input', { type: 'range', min: '1', max: '3', step: '0.01', value: String(f.z), 'aria-label': 'Zoom' });
+    const clamp = v => Math.max(0, Math.min(100, v));
+    const draw = () => applyFrame(img, f);
+    let drag = null;
+    frame.addEventListener('pointerdown', e => { e.preventDefault(); drag = { x: e.clientX, y: e.clientY, fx: f.x, fy: f.y }; frame.setPointerCapture(e.pointerId); });
+    frame.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const k = 100 / frame.clientWidth / f.z * 1.6;
+      f.x = clamp(drag.fx - (e.clientX - drag.x) * k);
+      f.y = clamp(drag.fy - (e.clientY - drag.y) * k);
+      draw();
+    });
+    const stop = () => { drag = null; };
+    frame.addEventListener('pointerup', stop); frame.addEventListener('pointercancel', stop);
+    frame.addEventListener('wheel', e => { e.preventDefault(); f.z = Math.max(1, Math.min(3, f.z - e.deltaY * 0.002)); zoom.value = String(f.z); draw(); }, { passive: false });
+    zoom.addEventListener('input', () => { f.z = +zoom.value; draw(); });
+    const onKey = e => { if (e.key === 'Escape') close(null); };
+    const close = v => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const overlay = h('div', { class: 'modal', onclick: e => { if (e.target === overlay) close(null); } },
+      h('div', { class: 'modal-card', role: 'dialog', 'aria-label': 'Recadrer l’image' },
+        h('h3', {}, 'Recadrer l’image'),
+        h('p', { class: 'note' }, 'Fais glisser l’image pour la placer, puis règle le zoom.'),
+        frame,
+        h('label', {}, 'Zoom'), zoom,
+        h('div', { class: 'actions' },
+          h('button', { type: 'button', class: 'accent', onclick: () => close({ ...f }) }, 'Valider'),
+          h('button', { type: 'button', onclick: () => close(null) }, 'Annuler'),
+          h('button', { type: 'button', class: 'link', onclick: () => { Object.assign(f, start || { x: 50, y: 50, z: 1 }); zoom.value = String(f.z); draw(); } }, 'Réinitialiser'),
+        ),
+      ),
+    );
+    document.addEventListener('keydown', onKey);
+    document.body.append(overlay);
+    draw();
+  });
+}
+
+// Lit un fichier image (réduit à 1200 px max pour rester léger).
+function loadFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.9));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
+    img.src = url;
+  });
+}
+
+// Découpe l'image selon le cadrage, en carré de 400 px (même rendu que l'aperçu).
+function cropToDataUrl(src, f, size = 400) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+      const s0 = Math.max(size / img.width, size / img.height);
+      const W = img.width * s0, H = img.height * s0;
+      const ox = (size - W) * f.x / 100, oy = (size - H) * f.y / 100;
+      const Ox = size * f.x / 100, Oy = size * f.y / 100;
+      ctx.drawImage(img, Ox + (ox - Ox) * f.z, Oy + (oy - Oy) * f.z, W * f.z, H * f.z);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error('Image illisible'));
+    img.src = src;
+  });
+}
+
 $('#player-form').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('#p-name').value.trim();
