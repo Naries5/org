@@ -78,7 +78,7 @@ function portrait(p, cls = '') {
 
 // Image du personnage incarné.
 function charPortrait(name, v, cls = '', out = false) {
-  const box = h('div', { class: `portrait ${cls} ${out ? 'out' : ''}`, title: name || '' }, h('span', {}, initials(name)));
+  const box = h('div', { class: `portrait char ${cls} ${out ? 'out' : ''}`, title: name || '' }, h('span', {}, initials(name)));
   if (name && v > 0 && charLoader) lazyImage(box, 'c:' + name + ':' + v, () => charLoader(name));
   return box;
 }

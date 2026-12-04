@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=2">
+  <link rel="stylesheet" href="/speed-files/style.css?v=3">
 </head>
 <body>
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
@@ -94,10 +94,11 @@
               <div class="photo-pick">
                 <div class="portrait m" id="c-preview"><span>?</span></div>
                 <div>
-                  <input id="c-photo" type="file" accept="image/*">
+                  <div class="row"><button type="button" class="small" id="c-search">Chercher sur AniList</button><input id="c-photo" type="file" accept="image/*" aria-label="Ou importer une image"></div>
                   <p class="note" id="c-note">Choisis un personnage.</p>
                 </div>
               </div>
+              <div class="anilist" id="c-results"></div>
             </div>
           </div>
           <div class="actions">
@@ -123,6 +124,14 @@
             <div><label for="s-size">Nombre de places</label><input id="s-size" type="number" min="1" max="200" required></div>
             <div><button type="submit" class="primary" style="width:100%">Enregistrer</button></div>
           </div>
+          <div class="grid2">
+            <div>
+              <label for="s-start">Date de début (facultative)</label>
+              <div class="row"><input id="s-start" type="datetime-local"><button type="button" class="small" id="s-start-clear">Effacer</button></div>
+            </div>
+            <div></div>
+          </div>
+          <p class="note">Avec une date, les joueurs voient un décompte. Sans date : « La speed n’a pas encore commencé ». La speed démarre à cette date ou dès que tu lances la première épreuve.</p>
           <label class="check"><input type="checkbox" id="s-reveal"> Révéler le cast aux joueurs (liste des participants et classements complets)</label>
           <p class="note">Tant que le cast est caché, chaque joueur ne voit que son propre profil et sa propre place.</p>
         </form>
@@ -150,8 +159,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=2"></script>
+  <script src="/speed-files/common.js?v=3"></script>
   <script src="/speed-files/types.js?v=2"></script>
-  <script src="/speed-files/admin.js?v=2"></script>
+  <script src="/speed-files/admin.js?v=3"></script>
 </body>
 </html>

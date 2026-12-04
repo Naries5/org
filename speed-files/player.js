@@ -9,6 +9,8 @@ let code = store.get('localStorage', KEY);
 let timer = null;
 let trialKey = null;  // évite de redessiner une épreuve en cours (et d'effacer la saisie)
 let view = null;      // éléments de la page une fois connecté
+let last = null;      // dernier état reçu
+let offset = 0;       // heure serveur - heure locale
 
 photoLoader = id => must(sb.rpc('speed_photo', { p_code: code, p_player: id }));
 charLoader = name => must(sb.rpc('speed_character_photo', { p_code: code, p_name: name }));
@@ -67,6 +69,7 @@ function buildView() {
   view = {
     title: h('h1', {}),
     status: h('section', { class: 'card status' }),
+    countdown: h('section', { class: 'card countdown', hidden: true }),
     me: h('section', { class: 'card me' }),
     trial: h('div', {}),
     results: h('div', {}),
@@ -79,13 +82,15 @@ function buildView() {
         h('div', { class: 'hero-actions' }, h('button', { class: 'small', onclick: logout }, 'Changer de code')),
       ),
     ),
-    h('main', { class: 'page' }, view.status, view.me, view.trial, view.results, view.roster),
+    h('main', { class: 'page' }, view.status, view.countdown, view.me, view.trial, view.results, view.roster),
     h('footer', { class: 'foot' }, h('a', { href: '/' }, 'ORG-Central')),
   );
 }
 
 function render(s) {
   if (!view) buildView();
+  last = s;
+  offset = Date.parse(s.now) - Date.now();
   document.title = `F${s.alive} · ${s.title}`;
   view.title.textContent = s.title;
 
@@ -93,7 +98,9 @@ function render(s) {
   const out = s.me.status === 'eliminated';
   const t = s.trial;
   let label = 'Épreuve en attente', sub = 'Reste sur cette page : l’épreuve s’affichera ici dès son lancement.';
-  if (out) { label = 'Tu as été éliminé(e)'; sub = 'Merci d’avoir joué ! Tu peux continuer à suivre la speed.'; }
+  const waiting = !s.started && !out;
+  if (waiting) { label = 'La speed n’a pas encore commencé'; sub = s.starts_at ? 'Début ' + formatDate(s.starts_at) + '.' : 'La date sera annoncée par l’organisateur.'; }
+  else if (out) { label = 'Tu as été éliminé(e)'; sub = 'Merci d’avoir joué ! Tu peux continuer à suivre la speed.'; }
   else if (t && !t.submitted) { label = 'Épreuve en cours'; sub = 'À toi de jouer !'; }
   else if (t && t.submitted) { label = 'Réponse envoyée'; sub = 'En attente des résultats.'; }
   view.status.className = 'card status' + (out ? ' out' : '');
@@ -101,6 +108,8 @@ function render(s) {
     h('div', { class: 'f' }, 'F' + s.alive),
     h('div', {}, h('div', { class: 'label' }, t && !t.submitted && !out ? h('span', { class: 'pulse' }) : null, label), h('div', { class: 'sub' }, sub)),
   );
+  view.countdown.hidden = !(waiting && s.starts_at && Date.parse(s.starts_at) > Date.now() + offset);
+  tick();
 
   // Mon profil
   view.me.replaceChildren(
@@ -189,6 +198,27 @@ function renderRoster(s) {
     ))),
   );
 }
+
+// Date en toutes lettres, à l'heure du joueur.
+function formatDate(iso) {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+  return `le ${day} à ${time}`;
+}
+
+// Décompte avant le début, mis à jour chaque seconde.
+function tick() {
+  if (!view || view.countdown.hidden || !last || !last.starts_at) return;
+  let left = Math.max(0, Math.floor((Date.parse(last.starts_at) - (Date.now() + offset)) / 1000));
+  if (left === 0) { view.countdown.hidden = true; refresh().catch(() => {}); return; }
+  const parts = [[Math.floor(left / 86400), 'jours'], [Math.floor(left / 3600) % 24, 'heures'], [Math.floor(left / 60) % 60, 'minutes'], [left % 60, 'secondes']];
+  view.countdown.replaceChildren(
+    h('div', { class: 'card-title' }, 'Début de la speed dans'),
+    h('div', { class: 'cd' }, parts.map(([n, u]) => h('div', { class: 'cd-box' }, h('b', {}, String(n).padStart(2, '0')), h('span', {}, u)))),
+  );
+}
+setInterval(tick, 1000);
 
 if (code) refresh().then(() => { if (code) poll(); }).catch(() => showLogin('Connexion impossible, réessaie.'));
 else showLogin();

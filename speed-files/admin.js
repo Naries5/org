@@ -68,6 +68,7 @@ async function loadEvents() {
   $('#s-title').value = ev().title;
   $('#s-size').value = ev().size || 16;
   $('#s-reveal').checked = !!ev().cast_revealed;
+  $('#s-start').value = toLocalInput(ev().starts_at);
   fillTypes();
   await load();
   clearInterval(timer);
@@ -97,9 +98,20 @@ $('#settings-form').addEventListener('submit', e => {
   const title = $('#s-title').value.trim();
   const size = Math.max(1, Math.min(200, parseInt($('#s-size').value, 10) || 16));
   const reveal = $('#s-reveal').checked;
+  const startVal = $('#s-start').value;
+  const starts_at = startVal ? new Date(startVal).toISOString() : null;
   if (reveal && !ev().cast_revealed && !confirm('Révéler le cast ? Tous les joueurs verront la liste des participants.')) return;
-  act(async () => { await must(sb.from('speed_events').update({ title, size, cast_revealed: reveal }).eq('id', eventId)); await loadEvents(); });
+  act(async () => { await must(sb.from('speed_events').update({ title, size, cast_revealed: reveal, starts_at }).eq('id', eventId)); await loadEvents(); });
 });
+$('#s-start-clear').addEventListener('click', () => { $('#s-start').value = ''; });
+
+// Date ISO -> valeur d'un champ datetime-local (heure locale).
+function toLocalInput(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 $('#event-delete').addEventListener('click', async () => {
   if (!confirm(`Supprimer « ${ev().title} » avec tous ses joueurs, épreuves et réponses ? C’est définitif.`)) return;
   try { await must(sb.from('speed_events').delete().eq('id', eventId)); store.del('localStorage', EVENT_KEY); await loadEvents(); }
@@ -244,18 +256,57 @@ function setPreview(id, node) {
   $('#' + id).replaceWith(node);
 }
 // Aperçu de l'image du personnage tapé ou choisi dans la liste.
-function updateCharPreview() {
+function updateCharPreview(auto) {
   const name = $('#p-char').value.trim();
   if (pendingChar) return;
   const v = charV(name);
+  if (auto === true && name && !v && KNOWN.has(name)) searchAnilist(name);
   setPreview('c-preview', name && v ? charPortrait(name, v, 'm') : h('div', { class: 'portrait m' }, h('span', {}, name ? initials(name) : '?')));
   $('#c-note').textContent = !name ? 'Choisis un personnage.'
-    : v ? 'Image déjà enregistrée. Choisis un fichier pour la remplacer.'
-    : 'Pas encore d’image pour ce personnage : ajoute-la une fois, elle sera réutilisée.';
+    : v ? 'Image déjà enregistrée. Cherche sur AniList ou importe un fichier pour la remplacer.'
+    : 'Pas encore d’image : choisis-la sur AniList (une seule fois, elle sera réutilisée).';
 }
+// ---------- Images AniList ----------
+const ANILIST_QUERY = `query ($search: String) { Page(perPage: 12) { characters(search: $search, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
+  id name { full } image { large } media(perPage: 1, sort: POPULARITY_DESC) { nodes { title { romaji } } } } } }`;
+let anilistSeq = 0;
+async function searchAnilist(name) {
+  const seq = ++anilistSeq;
+  const box = $('#c-results');
+  if (!name) { box.replaceChildren(); return; }
+  box.replaceChildren(h('p', { class: 'msg' }, 'Recherche sur AniList…'));
+  try {
+    const r = await fetch('https://graphql.anilist.co', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query: ANILIST_QUERY, variables: { search: name } }),
+    });
+    if (!r.ok) throw new Error('AniList ne répond pas (' + r.status + ')');
+    const list = ((((await r.json()).data || {}).Page || {}).characters || [])
+      .filter(c => c.image && /^https:\/\//.test(c.image.large || ''))
+      .map(c => ({ name: c.name.full, img: c.image.large, media: ((c.media.nodes || [])[0] || {}).title?.romaji || '' }));
+    // Les personnages de Danganronpa d'abord.
+    list.sort((a, b) => (/dangan/i.test(b.media) - /dangan/i.test(a.media)));
+    if (seq !== anilistSeq) return;
+    box.replaceChildren(...(list.length ? list.slice(0, 8).map(c => h('button', {
+      type: 'button', title: c.media,
+      onclick: () => {
+        pendingChar = c.img;
+        setPreview('c-preview', h('div', { class: 'portrait m char' }, h('img', { src: c.img, alt: '' })));
+        $('#c-note').textContent = 'Image AniList choisie, enregistrée avec le joueur.';
+        box.replaceChildren();
+      },
+    }, h('img', { src: c.img, alt: '', loading: 'lazy' }), h('div', { class: 'an' }, c.name), h('div', { class: 'am' }, c.media))) : [h('p', { class: 'msg' }, 'Aucun personnage trouvé sur AniList.')]));
+  } catch (e) {
+    if (seq === anilistSeq) box.replaceChildren(h('p', { class: 'msg' }, 'Recherche AniList impossible : ' + e.message + '. Tu peux importer une image à la place.'));
+  }
+}
+$('#c-search').addEventListener('click', () => searchAnilist($('#p-char').value.trim()));
+const KNOWN = new Set([...document.querySelectorAll('#characters option')].map(o => o.value));
+
 function resetPlayerForm() {
   editingId = null; pendingPhoto = null; pendingChar = null;
   $('#player-form').reset();
+  $('#c-results').replaceChildren();
   setPreview('p-preview', h('div', { class: 'portrait m' }, h('span', {}, '?')));
   updateCharPreview();
   $('#player-form-title').textContent = 'Ajouter un joueur';
@@ -276,7 +327,7 @@ function editPlayer(p) {
   $('#p-name').focus();
 }
 $('#p-cancel').addEventListener('click', resetPlayerForm);
-$('#p-char').addEventListener('input', updateCharPreview);
+$('#p-char').addEventListener('input', () => { pendingChar = null; updateCharPreview(true); });
 $('#p-photo').addEventListener('change', async e => {
   const file = e.target.files[0];
   if (!file) return;
@@ -291,6 +342,7 @@ $('#c-photo').addEventListener('change', async e => {
   try {
     pendingChar = await resizeImage(file, 400, 'top');
     setPreview('c-preview', h('div', { class: 'portrait m' }, h('img', { src: pendingChar, alt: '' })));
+    $('#c-results').replaceChildren();
     $('#c-note').textContent = 'Nouvelle image, enregistrée avec le joueur.';
   } catch (ex) { showErr(ex); }
 });
