@@ -275,7 +275,8 @@ function flowTrial() {
   const current = live || active[active.length - 1];
   const out = [];
   const pt = plannedTrial();
-  const vt = live || (pt && pt.status === 'draft' ? pt : null);
+  // Avant le lancement : carte vidéo de l'épreuve prévue (une fois lancée, le bouton est sur la carte de l'épreuve)
+  const vt = live ? null : (pt && pt.status === 'draft' ? pt : null) || drafts[0];
   if (vt) out.push(videoCard(vt));
   if (current) out.push(trialCard(current));
   if (!live && drafts.length) {
@@ -290,18 +291,24 @@ function flowTrial() {
 }
 
 // Vidéo d'explication : l'organisateur décide quand elle apparaît chez les joueurs.
+const videoShown = t => ev().phase === 'trial' && ((ev().phase_data || {}).video) === t.id;
+// Bouton « Afficher la vidéo » : passe le déroulé sur « Épreuve » si besoin (c'est là que les joueurs la voient).
+function videoButton(t) {
+  if (!(t.public_config && t.public_config.video)) return null;
+  const shown = videoShown(t);
+  return h('button', { class: shown ? '' : 'accent', onclick: () => act(async () => {
+    if (!shown && ev().phase !== 'trial') await setPhase('trial')();
+    await must(sb.rpc('speed_show_video', { p_event: eventId, p_trial: shown ? null : t.id }));
+    flash(shown ? 'Vidéo masquée.' : 'Vidéo affichée chez les joueurs.');
+  }, !shown && ev().phase !== 'trial' ? 'Les joueurs passent sur l’écran « Épreuve » pour voir la vidéo. Continuer ?' : null) }, shown ? 'Masquer la vidéo' : '▶ Afficher la vidéo');
+}
 function videoCard(t) {
   const url = t.public_config && t.public_config.video;
-  const shown = ((ev().phase_data || {}).video) === t.id;
-  const toggle = () => act(async () => {
-    await must(sb.rpc('speed_show_video', { p_event: ev().id, p_trial: shown ? null : t.id }));
-    flash(shown ? 'Vidéo masquée.' : 'Vidéo affichée chez les joueurs.');
-  });
   return h('section', { class: 'card' },
     h('div', { class: 'card-title' }, 'Vidéo d’explication — ' + t.title),
-    url ? h('p', { class: 'note' }, shown ? 'Les joueurs voient la vidéo (avant et après le lancement, jusqu’à ce qu’ils débutent l’épreuve).' : 'Les joueurs ne voient pas encore la vidéo.')
-      : h('p', { class: 'note' }, 'Pas de vidéo pour cette épreuve. Ajoute un lien dans Épreuves → Modifier.'),
-    h('div', { class: 'actions' }, url ? h('button', { class: shown ? '' : 'accent', onclick: toggle }, shown ? 'Masquer la vidéo' : '▶ Afficher la vidéo') : null));
+    h('p', { class: 'note' }, !url ? 'Pas de vidéo pour cette épreuve. Ajoute un lien dans Épreuves → Modifier.'
+      : videoShown(t) ? 'Les joueurs voient la vidéo (avant et après le lancement, jusqu’à ce qu’ils débutent l’épreuve).' : 'Les joueurs ne voient pas encore la vidéo.'),
+    url ? h('div', { class: 'actions' }, videoButton(t)) : null);
 }
 
 function flowImmunity() {

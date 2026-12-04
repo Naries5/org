@@ -156,6 +156,14 @@ async function load() {
     ? await must(sb.from('speed_votes').select('id,round,team,voter_id,target_id,kind,revealed_at,reveal_order,created_at').eq('event_id', eventId).eq('round', evRow.round).order('created_at'))
     : [];
   state = { players, trials, subs, chars, votes };
+  // Classements publiés avant l'ajout du score et des erreurs : on les complète une fois.
+  const old = trials.filter(t => t.status === 'published' && Array.isArray(t.results) && t.results.some(r => r.submitted && !('detail' in r)));
+  if (old.length && !load.upgrading) {
+    load.upgrading = true;
+    try { await Promise.all(old.map(t => must(sb.from('speed_trials').update({ results: publicRows(ranking(t)) }).eq('id', t.id)))); }
+    finally { load.upgrading = false; }
+    return load();
+  }
   render();
 }
 
@@ -296,6 +304,7 @@ function trialCard(t) {
   if (t.status === 'closed') buttons.push(h('button', { class: 'accent', onclick: () => act(run('publish', publicRows(rank))) }, 'Publier le classement'));
   if (t.status === 'published') buttons.push(h('button', { onclick: () => act(run('unpublish')) }, 'Masquer le classement'));
   if (t.status === 'draft') buttons.push(h('button', { onclick: () => editTrial(t) }, 'Modifier'));
+  if (t.status === 'draft' || t.status === 'live') { const vb = videoButton(t); if (vb) buttons.push(vb); }
   if (t.status === 'closed' || t.status === 'published') {
     const winners = winnersOf(rank);
     buttons.push(h('button', { class: 'on', disabled: !winners.length, onclick: () => act(async () => {
