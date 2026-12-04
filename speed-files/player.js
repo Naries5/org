@@ -20,7 +20,7 @@ const teamNames = s => s.roster ? s.roster.map(p => p.team) : [s.me.team];
 const ordinal = n => n === 1 ? '1re' : n + 'e';
 
 function showLogin(message = '') {
-  clearInterval(timer);
+  clearTimeout(timer);
   view = null; trialKey = null;
   document.title = 'Speed · ORG-Central';
   const input = h('input', { type: 'text', maxlength: '10', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Code joueur', placeholder: 'CODE' });
@@ -55,9 +55,11 @@ function logout() {
   store.del('localStorage', KEY); code = null; showLogin();
 }
 
+// Mise à jour régulière : plus rapide pendant le vote et le dépouillement.
 function poll() {
-  clearInterval(timer);
-  timer = setInterval(() => refresh().catch(() => {}), POLL_MS);
+  clearTimeout(timer);
+  const fast = last && ['vote', 'reveal', 'result'].includes(last.phase);
+  timer = setTimeout(() => refresh().catch(() => {}).finally(() => { if (code) poll(); }), fast ? 2000 : POLL_MS);
 }
 
 async function refresh() {
@@ -71,6 +73,7 @@ function buildView() {
     title: h('h1', {}),
     status: h('section', { class: 'card status' }),
     countdown: h('section', { class: 'card countdown', hidden: true }),
+    flow: h('div', {}),
     me: h('section', { class: 'card me' }),
     trial: h('div', {}),
     results: h('div', {}),
@@ -83,7 +86,7 @@ function buildView() {
         h('div', { class: 'hero-actions' }, h('button', { class: 'small', onclick: logout }, 'Changer de code')),
       ),
     ),
-    h('main', { class: 'page' }, view.status, view.countdown, view.me, view.trial, view.results, view.roster),
+    h('main', { class: 'page' }, view.status, view.countdown, view.flow, view.trial, view.me, view.results, view.roster),
     h('footer', { class: 'foot' }, h('a', { href: '/' }, 'ORG-Central')),
   );
 }
@@ -104,6 +107,11 @@ function render(s) {
   else if (out) { label = 'Tu as été éliminé(e)'; sub = 'Merci d’avoir joué ! Tu peux continuer à suivre la speed.'; }
   else if (t && !t.submitted) { label = 'Épreuve en cours'; sub = 'À toi de jouer !'; }
   else if (t && t.submitted) { label = 'Réponse envoyée'; sub = 'En attente des résultats.'; }
+  else if (s.phase === 'immunity') { label = 'Annonce des immunisés'; sub = s.me.immune ? 'Tu es immunisé(e) pour ce conseil !' : 'Découvre qui est protégé ce tour-ci.'; }
+  else if (s.phase === 'talk') { label = 'Temps de parole'; sub = 'Rendez-vous sur Discord pour discuter avant le conseil.'; }
+  else if (s.phase === 'vote') { label = s.vote && s.vote.voted ? 'Vote enregistré' : 'Conseil : à toi de voter'; sub = s.vote && s.vote.voted ? 'Attends le dépouillement.' : 'Choisis un joueur, puis écris son nom sur ton bulletin.'; }
+  else if (s.phase === 'reveal') { label = 'Dépouillement'; sub = 'Les bulletins sont révélés un par un.'; }
+  else if (s.phase === 'result') { label = 'Résultat du conseil'; sub = ''; }
   view.status.className = 'card status' + (out ? ' out' : '');
   view.status.replaceChildren(
     h('div', { class: 'f' }, 'F' + s.alive),
@@ -111,6 +119,7 @@ function render(s) {
   );
   view.countdown.hidden = !(waiting && s.starts_at && Date.parse(s.starts_at) > Date.now() + offset);
   tick();
+  renderFlow(s);
 
   // Mon profil
   view.me.replaceChildren(

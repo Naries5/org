@@ -133,3 +133,24 @@ function teamBadge(team, all) {
   if (!team) return null;
   return h('span', { class: 'badge team', style: `--team:${teamColor(team, all)}` }, team);
 }
+
+// Phases du déroulé, dans l'ordre d'un tour.
+const PHASES = {
+  pregame: { label: 'Avant le début' },
+  trial: { label: 'Épreuve' },
+  immunity: { label: 'Annonce des immunisés' },
+  talk: { label: 'Temps de parole' },
+  vote: { label: 'Conseil : vote' },
+  reveal: { label: 'Dépouillement' },
+  result: { label: 'Résultat' },
+};
+const PHASE_ORDER = Object.keys(PHASES);
+window.PHASES = PHASES;
+
+// Temps restant en mm:ss (ou h:mm:ss).
+function formatLeft(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
+  const p = n => String(n).padStart(2, '0');
+  return hh ? `${hh}:${p(mm)}:${p(ss)}` : `${p(mm)}:${p(ss)}`;
+}

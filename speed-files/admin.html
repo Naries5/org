@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=5">
+  <link rel="stylesheet" href="/speed-files/style.css?v=6">
 </head>
 <body>
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
@@ -55,25 +55,16 @@
         </div>
         <span class="badge" id="cast-badge"></span>
       </section>
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="joueurs">Joueurs</button>
+        <button type="button" role="tab" data-tab="epreuves">Épreuves</button>
+        <button type="button" role="tab" data-tab="deroule">Déroulé</button>
+        <button type="button" role="tab" data-tab="reglages">Réglages</button>
+      </nav>
       <p class="error" id="err"></p>
 
-      <!-- Épreuves -->
-      <h2 class="section">Épreuves</h2>
-      <div id="trials"></div>
-      <details class="card" id="trial-new">
-        <summary><strong>+ Nouvelle épreuve</strong></summary>
-        <form id="trial-form">
-          <div class="grid2">
-            <div><label for="t-title">Titre</label><input id="t-title" type="text" required maxlength="120"></div>
-            <div><label for="t-type">Type</label><select id="t-type"></select></div>
-          </div>
-          <div id="t-fields"></div>
-          <div class="actions"><button class="primary" type="submit">Créer (brouillon)</button></div>
-        </form>
-      </details>
-
+      <div class="tab" data-panel="joueurs">
       <!-- Joueurs -->
-      <h2 class="section">Joueurs</h2>
       <section class="card">
         <div class="card-title" id="player-form-title">Ajouter un joueur</div>
         <form id="player-form">
@@ -139,8 +130,36 @@
         </div>
       </section>
 
+      </div>
+
+      <div class="tab" data-panel="epreuves" hidden>
+      <!-- Épreuves -->
+      <div id="trials"></div>
+      <details class="card" id="trial-new">
+        <summary><strong>+ Nouvelle épreuve</strong></summary>
+        <form id="trial-form">
+          <div class="grid2">
+            <div><label for="t-title">Titre</label><input id="t-title" type="text" required maxlength="120"></div>
+            <div><label for="t-type">Type</label><select id="t-type"></select></div>
+          </div>
+          <div id="t-fields"></div>
+          <div class="actions"><button class="primary" type="submit">Créer (brouillon)</button></div>
+        </form>
+      </details>
+
+      </div>
+
+      <div class="tab" data-panel="deroule" hidden>
+        <section class="card">
+          <div class="card-title"><span>Déroulé — ce que voient les joueurs</span><span id="flow-round" style="text-transform:none;letter-spacing:0"></span></div>
+          <div class="steps" id="flow-steps"></div>
+          <p class="note" id="flow-hint"></p>
+        </section>
+        <div id="flow-panel"></div>
+      </div>
+
+      <div class="tab" data-panel="reglages" hidden>
       <!-- Réglages -->
-      <h2 class="section">Réglages de la speed</h2>
       <section class="card">
         <form id="settings-form">
           <div class="grid3">
@@ -163,6 +182,7 @@
           <button type="button" class="danger small" id="event-delete">Supprimer cette speed</button>
         </div>
       </section>
+      </div>
     </div>
   </main>
 
@@ -183,8 +203,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=5"></script>
-  <script src="/speed-files/types.js?v=2"></script>
-  <script src="/speed-files/admin.js?v=5"></script>
+  <script src="/speed-files/common.js?v=6"></script>
+  <script src="/speed-files/types.js?v=6"></script>
+  <script src="/speed-files/admin.js?v=6"></script>
+  <script src="/speed-files/admin-flow.js?v=6"></script>
 </body>
 </html>

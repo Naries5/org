@@ -130,8 +130,17 @@ async function load() {
     must(sb.from('speed_characters').select('name,photo_v')),
   ]);
   const started = trials.filter(t => t.status !== 'draft').map(t => t.id);
-  const subs = started.length ? await must(sb.from('speed_submissions').select('*').in('trial_id', started)) : [];
-  state = { players, trials, subs, chars };
+  const [subs, evRow] = await Promise.all([
+    started.length ? must(sb.from('speed_submissions').select('*').in('trial_id', started)) : [],
+    must(sb.from('speed_events').select('*').eq('id', eventId).single()),
+  ]);
+  const i = events.findIndex(e => e.id === eventId);
+  if (i >= 0 && evRow) events[i] = evRow;
+  // Bulletins du conseil en cours (sans les images, chargées à la demande)
+  const votes = evRow && evRow.round > 0
+    ? await must(sb.from('speed_votes').select('id,round,team,voter_id,target_id,kind,revealed_at,reveal_order,created_at').eq('event_id', eventId).eq('round', evRow.round).order('created_at'))
+    : [];
+  state = { players, trials, subs, chars, votes };
   render();
 }
 
@@ -159,7 +168,7 @@ function render() {
   const f = fNow();
   const live = state.trials.find(t => t.status === 'live');
   $('#fcount').textContent = `F${f}`;
-  $('#sum-label').textContent = live ? `Épreuve en cours : ${live.title}` : 'Aucune épreuve en cours';
+  $('#sum-label').textContent = (window.PHASES && PHASES[ev().phase] ? PHASES[ev().phase].label : '') + (live ? ` · épreuve en cours : ${live.title}` : '');
   $('#sum-sub').textContent = `${state.players.length} inscrit${state.players.length > 1 ? 's' : ''} sur ${ev().size || 16} places · ${alive().length} en vie`;
   $('#cast-badge').textContent = ev().cast_revealed ? 'Cast révélé' : 'Cast secret';
   $('#cast-badge').className = 'badge' + (ev().cast_revealed ? ' published' : '');
@@ -167,7 +176,18 @@ function render() {
   document.title = `F${f} · Admin speed`;
   renderTrials();
   renderPlayers();
+  if (window.renderFlow) renderFlow();
 }
+
+// ---------- Menus ----------
+const TAB_KEY = 'speed-admin-tab';
+function showTab(name) {
+  document.querySelectorAll('.tabs [data-tab]').forEach(b => { b.classList.toggle('active', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
+  document.querySelectorAll('.tab[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
+  store.set('localStorage', TAB_KEY, name);
+}
+document.querySelectorAll('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+showTab(store.get('localStorage', TAB_KEY) || 'joueurs');
 
 const setStatus = (p, status) => () => must(sb.from('speed_players').update(status === 'eliminated' ? { status, immune: false, extra_votes: 0 } : { status }).eq('id', p.id));
 
@@ -253,7 +273,7 @@ function trialCard(t) {
   const rank = t.status === 'draft' ? null : ranking(t);
   const answered = rank ? rank.filter(r => r.submitted).length : 0;
   const buttons = [];
-  if (t.status === 'draft') buttons.push(h('button', { class: 'accent', onclick: () => act(run('launch'), `Lancer « ${t.title} » pour les ${alive().length} joueurs en vie ?`) }, 'Lancer l’épreuve'));
+  if (t.status === 'draft') buttons.push(h('button', { class: 'accent', onclick: () => act(async () => { await run('launch')(); await must(sb.rpc('speed_set_phase', { p_event: eventId, p_phase: 'trial' })); }, `Lancer « ${t.title} » pour les ${alive().length} joueurs en vie ? Le déroulé passe sur « Épreuve ».`) }, 'Lancer l’épreuve'));
   if (t.status === 'live') buttons.push(h('button', { class: 'primary', onclick: () => act(run('close'), 'Terminer l’épreuve ? Plus personne ne pourra répondre.') }, 'Terminer l’épreuve'));
   if (t.status === 'closed') buttons.push(h('button', { class: 'accent', onclick: () => act(run('publish', publicRows(rank))) }, 'Publier le classement'));
   if (t.status === 'published') buttons.push(h('button', { onclick: () => act(run('unpublish')) }, 'Masquer le classement'));
