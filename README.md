@@ -40,11 +40,12 @@ Dans `config.js`, remplace les deux valeurs par celles de Supabase → **Project
 
 ## Speeds (`/speed`)
 Mini-site pour les survivor speeds Discord : profils joueurs avec code, épreuves, éliminations, classements.
-- **Mise en place** : lancer `update-35-speed.sql`, `update-36-speed-cast.sql`, `update-37-speed-debut.sql`, `update-38-speed-equipes.sql`, `update-39-speed-conseil.sql`, `update-40-speed-resultat.sql`, `update-41-speed-tours.sql` puis `update-42-speed-tour-secret.sql` dans Supabase (une seule fois).
+- **Mise en place** : lancer `update-35-speed.sql`, `update-36-speed-cast.sql`, `update-37-speed-debut.sql`, `update-38-speed-equipes.sql`, `update-39-speed-conseil.sql`, `update-40-speed-resultat.sql`, `update-41-speed-tours.sql`, `update-42-speed-tour-secret.sql` puis `update-43-speed-pilotage.sql` dans Supabase (dans l'ordre ; ne pas relancer les anciens fichiers ensuite) (une seule fois).
 - **Cast secret** : tant qu'il n'est pas révélé (réglages de la speed), chaque joueur ne voit que son profil et sa propre place. Le compteur F part du nombre de places (16 par défaut) moins les éliminés.
 - **Images des personnages** : choisies sur AniList (ou importées) depuis le formulaire joueur, une fois, puis réutilisées (table `speed_characters`).
 - **Équipes et conseil** : tirage au sort des équipes (début, swap), merge, immunités et votes en plus par joueur ; classements par équipe.
-- **Tours** (menu Déroulé) : « Commencer le tour N » ; au tour 1, cast reveal joueur par joueur puis mélange animé des équipes ; swap au premier tour d'un nouveau bloc ; programme des tours modifiable.
+- **Admin** : Préparation (Joueurs, Épreuves, Programme, Réglages) et En direct (frise des tours, bouton « Étape suivante », aperçu de l'écran joueur, joueurs connectés). Réglages : réinitialiser la partie, dupliquer en speed de test.
+- **Tours** : « Commencer le tour N » ; au tour 1, cast reveal joueur par joueur puis mélange animé des équipes ; swap au premier tour d'un nouveau bloc ; programme des tours modifiable.
 - **Déroulé** (menu admin) : la phase que voient les joueurs — avant le début, épreuve, immunisés, temps de parole (compte à rebours), conseil (vote avec bulletin écrit à la main), dépouillement (bulletins révélés un par un par l'organisateur), résultat.
 - **Date de début** : facultative ; les joueurs voient « La speed n'a pas encore commencé » et un décompte.
 - **Joueurs** : `/speed`, connexion avec le code envoyé par l'organisateur (pas de compte nécessaire).

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=10">
+  <link rel="stylesheet" href="/speed-files/style.css?v=11">
 </head>
 <body>
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
@@ -56,10 +56,13 @@
         <span class="badge" id="cast-badge"></span>
       </section>
       <nav class="tabs" role="tablist">
+        <span class="tab-group">Préparation</span>
         <button type="button" role="tab" data-tab="joueurs">Joueurs</button>
         <button type="button" role="tab" data-tab="epreuves">Épreuves</button>
-        <button type="button" role="tab" data-tab="deroule">Déroulé</button>
+        <button type="button" role="tab" data-tab="programme">Programme</button>
         <button type="button" role="tab" data-tab="reglages">Réglages</button>
+        <span class="tab-sep"></span>
+        <button type="button" role="tab" data-tab="direct" class="live-tab"><span class="live-dot"></span>En direct</button>
       </nav>
       <p class="error" id="err"></p>
 
@@ -149,19 +152,48 @@
 
       </div>
 
-      <div class="tab" data-panel="deroule" hidden>
+      <div class="tab" data-panel="direct" hidden>
+        <div class="live-grid">
+          <div class="live-main">
+            <section class="card">
+              <div class="tour-strip" id="tour-strip"></div>
+              <div class="now-box">
+                <div class="now-kicker">Les joueurs voient maintenant</div>
+                <div class="now-label" id="now-label"></div>
+                <p class="note" id="flow-hint"></p>
+                <div id="next-zone"></div>
+                <label class="row small" id="talk-row" style="margin:10px 0 0;color:var(--muted);gap:6px" hidden>Durée du temps de parole :
+                  <input type="number" id="talk-min" min="1" max="120" value="10" style="width:70px;padding:5px 8px" aria-label="Durée du temps de parole en minutes"> min</label>
+              </div>
+              <details class="other-steps">
+                <summary>Aller directement à une autre étape</summary>
+                <div class="steps-row" id="steps-row"></div>
+              </details>
+              <span id="flow-round" hidden></span>
+            </section>
+            <div id="flow-panel"></div>
+          </div>
+          <aside class="live-side">
+            <section class="card">
+              <div class="card-title"><span>Ce que voient les joueurs</span></div>
+              <select id="preview-player" aria-label="Joueur pour l’aperçu"></select>
+              <div class="preview-frame" id="preview-frame"><iframe id="preview" title="Aperçu de l’écran joueur" tabindex="-1"></iframe></div>
+              <p class="note">Aperçu en direct de l’écran du joueur choisi (lecture seule).</p>
+            </section>
+            <section class="card">
+              <div class="card-title"><span>Connectés</span><span id="online-count" style="text-transform:none;letter-spacing:0"></span></div>
+              <div id="online-list" class="online-list"></div>
+            </section>
+          </aside>
+        </div>
+      </div>
+
+      <div class="tab" data-panel="programme" hidden>
         <section class="card">
-          <div class="tour-bar" id="flow-tour"></div>
-          <div class="card-title"><span>Étapes du tour — ce que voient les joueurs</span><span id="flow-round" style="text-transform:none;letter-spacing:0"></span></div>
-          <div class="steps" id="flow-steps"></div>
-          <p class="note" id="flow-hint"></p>
-        </section>
-        <div id="flow-panel"></div>
-        <details class="card" id="prog">
-          <summary><strong>Programme des tours</strong> <span class="tag">(blocs V1, V2, Merge, FTC ; thèmes et épreuves)</span></summary>
-          <p class="note">Le mélange (swap) s’ajoute au premier tour de chaque nouveau bloc d’équipes ; au premier tour du Merge, les équipes sont retirées.</p>
+          <div class="card-title"><span>Programme des tours</span></div>
+          <p class="note" style="margin-bottom:12px">Blocs V1, V2, Merge, FTC ; thèmes et épreuves. Le mélange s’ajoute au premier tour de chaque nouveau bloc d’équipes ; au premier tour du Merge, les équipes sont retirées. Les joueurs ne voient ni le tour ni le thème.</p>
           <div id="prog-rows"></div>
-        </details>
+        </section>
       </div>
 
       <div class="tab" data-panel="reglages" hidden>
@@ -180,12 +212,24 @@
             </div>
             <div></div>
           </div>
-          <p class="note">Avec une date, les joueurs voient un décompte. Sans date : « La speed n’a pas encore commencé ». La speed démarre à cette date ou dès que tu lances la première épreuve.</p>
-          <label class="check"><input type="checkbox" id="s-reveal"> Révéler tout le cast d’un coup (sinon, révèle les joueurs un par un dans Déroulé → Cast reveal)</label>
+          <p class="note">Avec une date, les joueurs voient un décompte, puis « La speed va commencer incessamment sous peu » à 0. Rien ne démarre tout seul : c’est toi qui commences le tour 1 dans En direct.</p>
+          <label class="check"><input type="checkbox" id="s-reveal"> Révéler tout le cast d’un coup (sinon, révèle les joueurs un par un dans En direct, étape Cast reveal)</label>
           <p class="note">Tant que le cast est caché, chaque joueur ne voit que son propre profil et sa propre place.</p>
         </form>
-        <div class="actions" style="border-top:1px solid var(--line);padding-top:14px">
-          <button type="button" class="danger small" id="event-delete">Supprimer cette speed</button>
+      </section>
+      <section class="card">
+        <div class="card-title"><span>Tests et remise à zéro</span></div>
+        <div class="reset-row">
+          <div><strong>Réinitialiser la partie</strong><p class="note">Garde les joueurs, photos, codes, épreuves et programme. Remet tout le reste à « avant le début » : tour 0, tout le monde en vie, cast caché, plus d’équipes, d’immunités ni de votes, épreuves en brouillon.</p></div>
+          <button type="button" class="danger" id="event-reset">Réinitialiser</button>
+        </div>
+        <div class="reset-row">
+          <div><strong>Dupliquer en speed de test</strong><p class="note">Crée une copie avec les mêmes joueurs (nouveaux codes), épreuves et programme, pour tester sans toucher la vraie.</p></div>
+          <button type="button" id="event-duplicate">Dupliquer</button>
+        </div>
+        <div class="reset-row">
+          <div><strong>Supprimer cette speed</strong><p class="note">Efface définitivement joueurs, épreuves, votes et réponses.</p></div>
+          <button type="button" class="danger" id="event-delete">Supprimer</button>
         </div>
       </section>
       </div>
@@ -209,9 +253,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=10"></script>
-  <script src="/speed-files/types.js?v=10"></script>
-  <script src="/speed-files/admin.js?v=10"></script>
-  <script src="/speed-files/admin-flow.js?v=10"></script>
+  <script src="/speed-files/common.js?v=11"></script>
+  <script src="/speed-files/types.js?v=11"></script>
+  <script src="/speed-files/admin.js?v=11"></script>
+  <script src="/speed-files/admin-flow.js?v=11"></script>
 </body>
 </html>

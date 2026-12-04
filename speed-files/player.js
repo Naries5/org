@@ -7,7 +7,9 @@ const BG = '/speed-files/img/banniere-1.jpg';
 const LOGIN_BG = '/speed-files/img/banniere-2.jpg';
 const WELCOME = 'Merci de ton inscription ! Ici, tu as toutes les infos concernant la speed. Si besoin, n’hésite pas à nous contacter dans ton salon Discord d’inscription !';
 
-let code = store.get('localStorage', KEY);
+// Aperçu admin : /speed?apercu=CODE affiche l'écran du joueur sans le marquer connecté ni retenir le code.
+const APERCU = new URLSearchParams(location.search).get('apercu');
+let code = APERCU || store.get('localStorage', KEY);
 let timer = null;
 let last = null;       // dernier état reçu
 let offset = 0;        // heure serveur - heure locale
@@ -23,7 +25,7 @@ const ballotImg = id => {
   if (!ballotImgs.has(id)) ballotImgs.set(id, sb.rpc('speed_ballot', { p_code: code, p_vote: id }).then(r => r.data || null));
   return ballotImgs.get(id);
 };
-const getState = c => must(sb.rpc('speed_state', { p_code: c }));
+const getState = c => must(sb.rpc('speed_state', { p_code: c, p_touch: !APERCU }));
 const ordinal = n => n === 1 ? '1re' : n + 'e';
 const teamNames = s => s.roster ? s.roster.map(p => p.team) : [s.me.team];
 const nameOf = p => p.name; // le pseudo d'abord ; le personnage est secondaire
@@ -82,6 +84,7 @@ async function refresh() {
 
 // ---------- Mise en page ----------
 function buildView() {
+  if (APERCU) document.body.classList.add('apercu');
   view = {
     me: h('div', { class: 'me-chip' }),
     title: h('h1', { class: 'stage-title' }),

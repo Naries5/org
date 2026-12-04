@@ -3,7 +3,7 @@ const FLOW_HINTS = {
   cast: 'Clique sur les joueurs un par un pour les révéler : chaque joueur révélé apparaît sur l’écran de tout le monde.',
   shuffle: 'Lance le mélange : les équipes sont tirées au sort et apparaissent joueur par joueur chez tout le monde, avec une petite animation.',
   ftc: 'Les joueurs voient « FTC » : la finale se passe sur Discord.',
-  pregame: 'Les joueurs voient le décompte, puis « La speed va commencer incessamment sous peu » quand il arrive à 0.',
+  pregame: 'Le décompte, puis « La speed va commencer incessamment sous peu » quand il arrive à 0.',
   trial: 'Les joueurs voient l’épreuve en cours, puis le classement quand tu le publies (menu Épreuves).',
   immunity: 'Les joueurs voient qui est immunisé. Donne les immunités dans le menu Joueurs.',
   talk: 'Les joueurs voient un compte à rebours : temps de parole sur Discord.',
@@ -32,12 +32,8 @@ const tours = () => (ev().tours && ev().tours.length ? ev().tours : DEFAULT_TOUR
 const tourOf = n => tours().find(t => t.n === n);
 
 function buildFlow() {
-  const minutes = h('input', { type: 'number', id: 'talk-min', min: '1', max: '120', value: '10', style: 'width:70px;padding:5px 8px', 'aria-label': 'Durée du temps de parole en minutes' });
-  $('#flow-steps').replaceChildren(
-    h('div', { class: 'steps-row', id: 'steps-row' }),
-    h('label', { class: 'row small', id: 'talk-row', style: 'margin:12px 0 0;color:var(--muted);gap:6px' }, 'Durée du temps de parole :', minutes, 'min'),
-  );
   buildProgramme();
+  buildPreview();
   flowBuilt = true;
 }
 
@@ -63,27 +59,88 @@ async function startTour(n) {
   }, `Commencer ${label} ?` + (merge ? ' C’est le merge : les équipes seront retirées.' : ''));
 }
 
+// Texte du gros bouton « Étape suivante ».
+const NEXT_LABEL = {
+  cast: 'Commencer le cast reveal', shuffle: 'Passer au mélange des équipes', trial: 'Passer à l’épreuve',
+  immunity: 'Annoncer les immunisés', talk: 'Lancer le temps de parole', vote: 'Ouvrir le conseil (vote)',
+  reveal: 'Fermer le vote et dépouiller', result: 'Annoncer le résultat', ftc: 'Passer à la FTC',
+};
+function nextAction() {
+  const n = ev().tour || 0;
+  if (!n) return { label: 'Commencer le tour 1', sub: tourOf(1) ? `${tourOf(1).label} · ${tourOf(1).theme}` : '', run: () => startTour(1) };
+  const steps = tourSteps(tours(), n);
+  const i = steps.indexOf(ev().phase);
+  if (i >= 0 && i < steps.length - 1) { const ph = steps[i + 1]; return { label: NEXT_LABEL[ph], sub: 'Étape suivante', run: () => stepClick(ph) }; }
+  const next = tourOf(n + 1);
+  if (next) return { label: `Commencer le tour ${n + 1}`, sub: `${next.label} · ${next.theme}`, run: () => startTour(n + 1) };
+  return null;
+}
+
 function renderFlow() {
   if (!flowBuilt) buildFlow();
   const phase = ev().phase || 'pregame';
   const n = ev().tour || 0;
-  const t = tourOf(n), next = tourOf(n + 1);
-  $('#flow-round').textContent = ev().round ? `Conseil n°${ev().round}` : '';
-  $('#flow-tour').replaceChildren(
-    h('div', {}, h('div', { class: 'tour-now' }, n ? `Tour ${n}` + (t ? ` · ${t.label}` : '') : 'La speed n’a pas commencé'),
-      t && t.theme ? h('div', { class: 'tag' }, t.theme + (t.block ? ` · ${t.block}` : '')) : null),
-    next || !n ? h('button', { class: 'accent', onclick: () => startTour(n + 1) }, `Commencer le tour ${n + 1}` + (next ? ` (${next.label})` : '')) : null);
+  const t = tourOf(n);
+  // Frise des tours
+  $('#tour-strip').replaceChildren(...tours().map(x => h('span', {
+    class: 'tour-chip' + (x.n < n ? ' done' : x.n === n ? ' current' : ''), title: `${x.label} · ${x.theme}`,
+  }, h('b', {}, String(x.n)), x.label)));
+  // Maintenant + étape suivante
+  $('#now-label').replaceChildren(...[
+    n ? h('span', { class: 'tag', style: 'display:block;margin-bottom:2px' }, `Tour ${n}` + (t ? ` · ${t.label} · ${t.theme}` : '') + (ev().round && ['vote', 'reveal', 'result'].includes(phase) ? ` · conseil n°${ev().round}` : '')) : null,
+    PHASES[phase].label].filter(Boolean));
+  $('#flow-hint').textContent = FLOW_HINTS[phase];
+  const na = nextAction();
+  $('#next-zone').replaceChildren(na ? h('button', { class: 'accent next-btn', onclick: na.run }, h('span', {}, na.label + ' →'), na.sub ? h('small', {}, na.sub) : null) : h('p', { class: 'muted' }, 'Fin du programme.'));
   const steps = tourSteps(tours(), n);
   if (!steps.includes(phase)) steps.unshift(phase);
-  $('#steps-row').replaceChildren(...steps.map((ph, i) => h('button', { type: 'button', 'data-phase': ph, class: ph === phase ? 'current' : '', onclick: () => stepClick(ph) },
+  $('#steps-row').replaceChildren(...steps.map((ph, i) => h('button', { type: 'button', class: ph === phase ? 'current' : '', onclick: () => stepClick(ph) },
     h('span', { class: 'step-n' }, String(i + 1)), PHASES[ph].label)));
-  $('#talk-row').hidden = !steps.includes('talk');
-  $('#flow-hint').textContent = FLOW_HINTS[phase];
+  const talkNext = steps[steps.indexOf(phase) + 1] === 'talk' || phase === 'talk';
+  $('#talk-row').hidden = !talkNext;
+  renderOnline();
   // Ne pas redessiner pendant une saisie dans le panneau (sinon le texte tapé serait perdu).
   const focused = document.activeElement;
   if (focused && $('#flow-panel').contains(focused) && focused.matches('input, textarea, select')) return;
   const views = { pregame: flowPregame, cast: flowCast, shuffle: flowShuffle, trial: flowTrial, immunity: flowImmunity, talk: flowTalk, vote: flowVote, reveal: flowReveal, result: flowResult, ftc: () => h('section', { class: 'card' }, h('p', {}, 'FTC en cours sur Discord.')) };
   $('#flow-panel').replaceChildren(...[].concat((views[phase] || flowPregame)() || []));
+}
+
+// Aperçu de l'écran d'un joueur (page joueur en lecture seule dans un cadre réduit).
+function buildPreview() {
+  const sel = $('#preview-player');
+  sel.onchange = () => { store.set('localStorage', 'speed-preview', sel.value); setPreviewSrc(); };
+  const frame = $('#preview-frame');
+  const fit = () => { $('#preview').style.transform = `scale(${frame.clientWidth / 1280})`; };
+  new ResizeObserver(fit).observe(frame);
+  fit();
+}
+function setPreviewSrc() {
+  const p = state.players.find(x => x.id === $('#preview-player').value);
+  const src = p ? '/speed?apercu=' + encodeURIComponent(p.code) : 'about:blank';
+  if ($('#preview').getAttribute('src') !== src) $('#preview').setAttribute('src', src);
+}
+function renderPreviewSelect() {
+  const sel = $('#preview-player');
+  const want = sel.value || store.get('localStorage', 'speed-preview');
+  const ids = state.players.map(p => p.id).join(',');
+  if (sel.dataset.ids !== ids) {
+    sel.dataset.ids = ids;
+    sel.replaceChildren(...state.players.map(p => h('option', { value: p.id }, p.name + (p.status === 'eliminated' ? ' (éliminé)' : ''))));
+  }
+  if (want && state.players.some(p => p.id === want)) sel.value = want;
+  setPreviewSrc();
+}
+
+// Joueurs connectés : page ouverte il y a moins de 15 secondes.
+const isOnline = p => p.last_seen && Date.now() - Date.parse(p.last_seen) < 15000;
+function renderOnline() {
+  renderPreviewSelect();
+  const list = state.players.filter(p => p.status === 'alive');
+  const on = list.filter(isOnline);
+  $('#online-count').textContent = `${on.length} / ${list.length}`;
+  $('#online-list').replaceChildren(...list.map(p => h('div', { class: 'online-row' + (isOnline(p) ? ' on' : '') },
+    h('span', { class: 'online-dot' }), h('span', {}, p.name), p.team ? teamBadge(p.team, allTeams()) : null)));
 }
 
 // Cast reveal : un clic = un joueur montré à tout le monde.
@@ -155,14 +212,23 @@ function flowPregame() {
 }
 
 function flowTrial() {
+  const active = state.trials.filter(t => t.status !== 'draft');
+  const drafts = state.trials.filter(t => t.status === 'draft');
   const live = state.trials.find(t => t.status === 'live');
-  const last = [...state.trials].reverse().find(t => t.status !== 'draft');
-  const t = live || last;
-  if (!t) return h('section', { class: 'card' }, h('p', { class: 'muted' }, 'Aucune épreuve lancée.'), h('div', { class: 'actions' }, h('button', { onclick: () => showTab('epreuves') }, 'Aller aux épreuves')));
-  const n = state.subs.filter(s => s.trial_id === t.id).length;
-  return h('section', { class: 'card' + (live ? ' live' : '') },
-    h('div', { class: 'card-head' }, h('h3', {}, t.title), h('span', { class: `badge ${t.status}` }, STATUS[t.status] + ` · ${n}/${t.participants.length} réponses`)),
-    h('div', { class: 'actions' }, h('button', { onclick: () => showTab('epreuves') }, 'Gérer l’épreuve')));
+  const current = live || active[active.length - 1];
+  const out = [];
+  if (current) out.push(trialCard(current));
+  if (!live && drafts.length) {
+    const sel = h('select', {}, drafts.map(t => h('option', { value: t.id }, t.title)));
+    out.push(h('section', { class: 'card' }, h('div', { class: 'card-title' }, 'Lancer une épreuve'),
+      h('div', { class: 'row' }, sel, h('button', { class: 'accent', onclick: () => {
+        const t = drafts.find(x => x.id === sel.value);
+        act(async () => { await must(sb.rpc('speed_trial_action', { p_trial: t.id, p_action: 'launch', p_results: null })); await setPhase('trial')(); },
+          `Lancer « ${t.title} » pour les ${alive().length} joueurs en vie ?`);
+      } }, 'Lancer'))));
+  }
+  if (!current && !drafts.length) out.push(h('section', { class: 'card' }, h('p', { class: 'muted' }, 'Aucune épreuve préparée.'), h('div', { class: 'actions' }, h('button', { onclick: () => showTab('epreuves') }, 'Créer une épreuve'))));
+  return out;
 }
 
 function flowImmunity() {

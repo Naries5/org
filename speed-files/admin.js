@@ -4,7 +4,7 @@ const EVENT_KEY = 'speed-event';
 const POLL_MS = 4000;
 const STATUS = { draft: 'Brouillon', live: 'En cours', closed: 'Terminée', published: 'Classement publié' };
 const TYPES = window.SPEED_TYPES;
-const PLAYER_COLS = 'id,event_id,name,character,photo_v,code,status,created_at,team,immune,extra_votes,revealed,reveal_order,shuffle_order';
+const PLAYER_COLS = 'id,event_id,name,character,photo_v,code,status,created_at,team,immune,extra_votes,revealed,reveal_order,shuffle_order,last_seen';
 
 let events = [];
 let eventId = null;
@@ -117,6 +117,20 @@ function toLocalInput(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+$('#event-reset').addEventListener('click', () => {
+  act(async () => { await must(sb.rpc('speed_reset', { p_event: eventId })); flash('Partie réinitialisée ✓'); },
+    `Réinitialiser « ${ev().title} » ? Les joueurs, épreuves et le programme sont gardés ; tout le reste (tours, éliminations, équipes, votes, réponses) est effacé.`);
+});
+$('#event-duplicate').addEventListener('click', async () => {
+  const t = prompt('Nom de la copie de test :', ev().title + ' (test)');
+  if (t === null) return;
+  try {
+    const id = await must(sb.rpc('speed_duplicate', { p_event: eventId, p_title: t }));
+    store.set('localStorage', EVENT_KEY, id);
+    await loadEvents();
+    flash('Copie de test créée ✓ (nouveaux codes joueurs)');
+  } catch (ex) { showErr(ex); }
+});
 $('#event-delete').addEventListener('click', async () => {
   if (!confirm(`Supprimer « ${ev().title} » avec tous ses joueurs, épreuves et réponses ? C’est définitif.`)) return;
   try { await must(sb.from('speed_events').delete().eq('id', eventId)); store.del('localStorage', EVENT_KEY); await loadEvents(); }
@@ -190,7 +204,7 @@ function showTab(name) {
   store.set('localStorage', TAB_KEY, name);
 }
 document.querySelectorAll('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-showTab(store.get('localStorage', TAB_KEY) || 'joueurs');
+showTab(['joueurs', 'epreuves', 'programme', 'reglages', 'direct'].includes(store.get('localStorage', TAB_KEY)) ? store.get('localStorage', TAB_KEY) : 'joueurs');
 
 const setStatus = (p, status) => () => must(sb.from('speed_players').update(status === 'eliminated' ? { status, immune: false, extra_votes: 0 } : { status }).eq('id', p.id));
 
@@ -205,7 +219,7 @@ function renderPlayers() {
       [...new Set([...teams, p.team].filter(Boolean))].map(tn => h('option', { value: tn, selected: tn === p.team }, tn)));
     return h('tr', { class: out ? 'out' : '' },
       h('td', { style: 'width:120px' }, h('div', { class: 'row' }, portrait(p, 'm'), p.character ? charPortrait(p.character, charV(p.character), 's', out) : null)),
-      h('td', {}, h('div', {}, h('strong', {}, p.name)), h('div', { class: 'tag' }, p.character || '—')),
+      h('td', {}, h('div', {}, typeof isOnline === 'function' && isOnline(p) ? h('span', { class: 'online-dot on', title: 'Page ouverte' }) : null, h('strong', {}, p.name)), h('div', { class: 'tag' }, p.character || '—')),
       h('td', {}, out ? teamBadge(p.team, allTeams()) : teamSel),
       h('td', {}, out ? null : h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
         h('button', { class: 'small' + (p.immune ? ' on' : ''), title: 'Immunité pour le prochain conseil', onclick: () => act(update(p, { immune: !p.immune })) }, p.immune ? 'Immunisé ✓' : 'Immuniser'),
