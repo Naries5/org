@@ -59,25 +59,33 @@ function initials(name) {
   return String(name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 }
 
-// Photos : chargées une fois puis gardées en mémoire (clé id + version).
+// Photos : chargées une fois puis gardées en mémoire (clé + version).
 const photoCache = new Map();
-let photoLoader = null; // (id) => Promise<dataURL|null>, défini par chaque page
+let photoLoader = null; // (idJoueur) => Promise<dataURL|null>, défini par chaque page
+let charLoader = null;  // (nomPersonnage) => Promise<dataURL|null>
 
-// Portrait carré ; grisé et barré si le joueur est éliminé.
+function lazyImage(box, key, load) {
+  if (!photoCache.has(key)) photoCache.set(key, load().catch(() => { photoCache.delete(key); return null; }));
+  photoCache.get(key).then(src => { if (src) box.replaceChildren(h('img', { src, alt: '' })); });
+}
+
+// Photo de profil du joueur (faite par l'organisateur) ; grisée et barrée si éliminé.
 function portrait(p, cls = '') {
-  const box = h('div', { class: `portrait ${cls} ${p.status === 'eliminated' ? 'out' : ''}` });
-  const fallback = h('span', {}, initials(p.character || p.name));
-  box.append(fallback);
-  if (p.photo_v > 0 && photoLoader) {
-    const key = p.id + ':' + p.photo_v;
-    if (!photoCache.has(key)) photoCache.set(key, photoLoader(p.id).catch(() => { photoCache.delete(key); return null; }));
-    photoCache.get(key).then(src => { if (src) box.replaceChildren(h('img', { src, alt: '' })); });
-  }
+  const box = h('div', { class: `portrait ${cls} ${p.status === 'eliminated' ? 'out' : ''}` }, h('span', {}, initials(p.character || p.name)));
+  if (p.photo_v > 0 && photoLoader) lazyImage(box, 'p:' + p.id + ':' + p.photo_v, () => photoLoader(p.id));
+  return box;
+}
+
+// Image du personnage incarné.
+function charPortrait(name, v, cls = '', out = false) {
+  const box = h('div', { class: `portrait ${cls} ${out ? 'out' : ''}`, title: name || '' }, h('span', {}, initials(name)));
+  if (name && v > 0 && charLoader) lazyImage(box, 'c:' + name + ':' + v, () => charLoader(name));
   return box;
 }
 
 // Recadre l'image en carré et la réduit avant envoi.
-function resizeImage(file, size = 400) {
+// align 'top' : garde le haut de l'image (visages des personnages).
+function resizeImage(file, size = 400, align = 'center') {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -85,7 +93,7 @@ function resizeImage(file, size = 400) {
       const c = document.createElement('canvas');
       c.width = c.height = size;
       const s = Math.min(img.width, img.height);
-      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, align === 'top' ? 0 : (img.height - s) / 2, s, s, 0, 0, size, size);
       URL.revokeObjectURL(url);
       resolve(c.toDataURL('image/jpeg', 0.85));
     };

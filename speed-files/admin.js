@@ -8,14 +8,19 @@ const PLAYER_COLS = 'id,event_id,name,character,photo_v,code,status,created_at';
 
 let events = [];
 let eventId = null;
-let state = { players: [], trials: [], subs: [] };
+let state = { players: [], trials: [], subs: [], chars: [] };
 let timer = null;
 let editingId = null;     // joueur en cours de modification
-let pendingPhoto = null;  // photo choisie, pas encore envoyée
+let pendingPhoto = null;  // photo de profil choisie, pas encore envoyée
+let pendingChar = null;   // image de personnage choisie, pas encore envoyée
 
 photoLoader = async id => (await must(sb.from('speed_players').select('photo').eq('id', id).single())).photo;
+charLoader = async name => (await must(sb.from('speed_characters').select('photo').eq('name', name).single())).photo;
 
+const ev = () => events.find(e => e.id === eventId) || {};
 const alive = () => state.players.filter(p => p.status === 'alive');
+const fNow = () => Math.max((ev().size || 16) - state.players.filter(p => p.status === 'eliminated').length, 0);
+const charV = name => (state.chars.find(c => c.name === name) || {}).photo_v || 0;
 const showErr = e => { $('#err').textContent = e ? e.message : ''; };
 
 // Lance une action puis recharge l'écran.
@@ -27,7 +32,7 @@ async function act(fn, confirmMsg) {
 
 // ---------- Accès ----------
 function gate(msg, ...buttons) {
-  $('#panel').hidden = true; $('#first').hidden = true; $('#gate').hidden = false;
+  $('#panel').hidden = true; $('#first').hidden = true; $('#gate').hidden = false; $('#hero-actions').hidden = true;
   $('#gate-msg').textContent = msg;
   $('#gate-actions').replaceChildren(...buttons);
 }
@@ -37,20 +42,20 @@ async function boot() {
   try { session = (await sb.auth.getSession()).data.session; } catch {}
   if (!session) {
     return gate('Connecte-toi avec ton compte Discord d’ORG-Central.',
-      h('button', { class: 'primary', onclick: () => sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + '/speed/admin' } }) }, 'Se connecter avec Discord'));
+      h('button', { class: 'accent', onclick: () => sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + '/speed/admin' } }) }, 'Se connecter avec Discord'));
   }
   let staff = false;
   try { staff = (await must(sb.rpc('speed_is_staff'))) === true; } catch (e) {
-    return gate('La base n’est pas prête : as-tu lancé update-35-speed.sql dans Supabase ? (' + e.message + ')');
+    return gate('La base n’est pas prête : as-tu lancé les mises à jour SQL dans Supabase ? (' + e.message + ')');
   }
-  if (!staff) return gate('Ton compte n’a pas accès aux speeds. Seuls les admins d’ORG-Central peuvent les gérer.', h('a', { href: '/' }, 'Retour au wiki'));
+  if (!staff) return gate('Ton compte n’a pas accès aux speeds. Seuls les admins d’ORG-Central peuvent les gérer.', h('a', { class: 'btn', href: '/' }, 'Retour au wiki'));
   await loadEvents();
 }
 
 async function loadEvents() {
   events = await must(sb.from('speed_events').select('*').order('created_at', { ascending: false }));
   if (!events.length) {
-    $('#gate').hidden = true; $('#panel').hidden = true; $('#first').hidden = false;
+    $('#gate').hidden = true; $('#panel').hidden = true; $('#first').hidden = false; $('#hero-actions').hidden = true;
     $('#first-title').focus();
     return;
   }
@@ -58,8 +63,11 @@ async function loadEvents() {
   eventId = events.some(e => e.id === saved) ? saved : events[0].id;
   $('#event-select').replaceChildren(...events.map(e => h('option', { value: e.id }, e.title)));
   $('#event-select').value = eventId;
-  $('#gate').hidden = true; $('#first').hidden = true; $('#panel').hidden = false;
-  $('#s-title').value = events.find(e => e.id === eventId).title;
+  $('#gate').hidden = true; $('#first').hidden = true; $('#panel').hidden = false; $('#hero-actions').hidden = false;
+  $('#hero-title').textContent = ev().title;
+  $('#s-title').value = ev().title;
+  $('#s-size').value = ev().size || 16;
+  $('#s-reveal').checked = !!ev().cast_revealed;
   fillTypes();
   await load();
   clearInterval(timer);
@@ -67,8 +75,8 @@ async function loadEvents() {
 }
 
 async function createEvent(title) {
-  const ev = await must(sb.from('speed_events').insert({ title: title.trim().slice(0, 120) }).select().single());
-  store.set('localStorage', EVENT_KEY, ev.id);
+  const e = await must(sb.from('speed_events').insert({ title: title.trim().slice(0, 120) }).select().single());
+  store.set('localStorage', EVENT_KEY, e.id);
   await loadEvents();
 }
 $('#first-form').addEventListener('submit', async e => {
@@ -87,24 +95,27 @@ $('#event-select').addEventListener('change', async e => {
 $('#settings-form').addEventListener('submit', e => {
   e.preventDefault();
   const title = $('#s-title').value.trim();
-  if (title) act(async () => { await must(sb.from('speed_events').update({ title }).eq('id', eventId)); await loadEvents(); });
+  const size = Math.max(1, Math.min(200, parseInt($('#s-size').value, 10) || 16));
+  const reveal = $('#s-reveal').checked;
+  if (reveal && !ev().cast_revealed && !confirm('Révéler le cast ? Tous les joueurs verront la liste des participants.')) return;
+  act(async () => { await must(sb.from('speed_events').update({ title, size, cast_revealed: reveal }).eq('id', eventId)); await loadEvents(); });
 });
 $('#event-delete').addEventListener('click', async () => {
-  const ev = events.find(x => x.id === eventId);
-  if (!confirm(`Supprimer « ${ev.title} » avec tous ses joueurs, épreuves et réponses ? C’est définitif.`)) return;
+  if (!confirm(`Supprimer « ${ev().title} » avec tous ses joueurs, épreuves et réponses ? C’est définitif.`)) return;
   try { await must(sb.from('speed_events').delete().eq('id', eventId)); store.del('localStorage', EVENT_KEY); await loadEvents(); }
   catch (ex) { showErr(ex); }
 });
 
 // ---------- Données ----------
 async function load() {
-  const [players, trials] = await Promise.all([
+  const [players, trials, chars] = await Promise.all([
     must(sb.from('speed_players').select(PLAYER_COLS).eq('event_id', eventId).order('created_at')),
     must(sb.from('speed_trials').select('*').eq('event_id', eventId).order('created_at')),
+    must(sb.from('speed_characters').select('name,photo_v')),
   ]);
   const started = trials.filter(t => t.status !== 'draft').map(t => t.id);
   const subs = started.length ? await must(sb.from('speed_submissions').select('*').in('trial_id', started)) : [];
-  state = { players, trials, subs };
+  state = { players, trials, subs, chars };
   render();
 }
 
@@ -124,8 +135,15 @@ function ranking(t) {
 
 // ---------- Rendu ----------
 function render() {
-  $('#fcount').textContent = `F${alive().length}`;
-  document.title = `F${alive().length} — Admin speed`;
+  const f = fNow();
+  const live = state.trials.find(t => t.status === 'live');
+  $('#fcount').textContent = `F${f}`;
+  $('#sum-label').textContent = live ? `Épreuve en cours : ${live.title}` : 'Aucune épreuve en cours';
+  $('#sum-sub').textContent = `${state.players.length} inscrit${state.players.length > 1 ? 's' : ''} sur ${ev().size || 16} places · ${alive().length} en vie`;
+  $('#cast-badge').textContent = ev().cast_revealed ? 'Cast révélé' : 'Cast secret';
+  $('#cast-badge').className = 'badge' + (ev().cast_revealed ? ' published' : '');
+  $('#players-count').textContent = `Inscrits — ${state.players.length} / ${ev().size || 16}`;
+  document.title = `F${f} · Admin speed`;
   renderTrials();
   renderPlayers();
 }
@@ -136,7 +154,7 @@ function renderPlayers() {
   const rows = state.players.map(p => {
     const out = p.status === 'eliminated';
     return h('tr', { class: out ? 'out' : '' },
-      h('td', { style: 'width:52px' }, portrait(p, 'm')),
+      h('td', { style: 'width:120px' }, h('div', { class: 'row' }, portrait(p, 'm'), p.character ? charPortrait(p.character, charV(p.character), 's', out) : null)),
       h('td', {}, h('div', {}, h('strong', {}, p.name)), h('div', { class: 'tag' }, p.character || '—')),
       h('td', {}, h('span', { class: 'mono code' }, p.code)),
       h('td', { class: 'hide-sm' }, h('span', { class: 'badge' + (out ? ' out' : '') }, out ? 'Éliminé' : 'En vie')),
@@ -155,7 +173,7 @@ function renderPlayers() {
 
 function renderTrials() {
   const list = [...state.trials].reverse();
-  $('#trials').replaceChildren(...(list.length ? list.map(trialCard) : [h('p', { class: 'muted', style: 'margin-bottom:14px' }, 'Aucune épreuve.')]));
+  $('#trials').replaceChildren(...(list.length ? list.map(trialCard) : [h('p', { class: 'muted', style: 'margin-bottom:14px' }, 'Aucune épreuve pour l’instant.')]));
 }
 
 function trialCard(t) {
@@ -164,14 +182,14 @@ function trialCard(t) {
   const rank = t.status === 'draft' ? null : ranking(t);
   const answered = rank ? rank.filter(r => r.submitted).length : 0;
   const buttons = [];
-  if (t.status === 'draft') buttons.push(h('button', { class: 'primary', onclick: () => act(run('launch'), `Lancer « ${t.title} » pour les ${alive().length} joueurs en vie ?`) }, 'Lancer l’épreuve'));
+  if (t.status === 'draft') buttons.push(h('button', { class: 'accent', onclick: () => act(run('launch'), `Lancer « ${t.title} » pour les ${alive().length} joueurs en vie ?`) }, 'Lancer l’épreuve'));
   if (t.status === 'live') buttons.push(h('button', { class: 'primary', onclick: () => act(run('close'), 'Terminer l’épreuve ? Plus personne ne pourra répondre.') }, 'Terminer l’épreuve'));
-  if (t.status === 'closed') buttons.push(h('button', { class: 'primary', onclick: () => act(run('publish', publicRows(rank))) }, 'Publier le classement'));
+  if (t.status === 'closed') buttons.push(h('button', { class: 'accent', onclick: () => act(run('publish', publicRows(rank))) }, 'Publier le classement'));
   if (t.status === 'published') buttons.push(h('button', { onclick: () => act(run('unpublish')) }, 'Masquer le classement'));
   if (t.status !== 'draft') buttons.push(h('button', { onclick: () => act(run('reset'), 'Remettre en brouillon ? Toutes les réponses seront effacées.') }, 'Remettre à zéro'));
   buttons.push(h('button', { class: 'danger', onclick: () => act(() => must(sb.from('speed_trials').delete().eq('id', t.id)), `Supprimer « ${t.title} » et ses réponses ?`) }, 'Supprimer'));
 
-  return h('div', { class: 'card' + (t.status === 'live' ? ' live' : '') },
+  return h('section', { class: 'card' + (t.status === 'live' ? ' live' : '') },
     h('div', { class: 'card-head' },
       h('h3', {}, t.title),
       h('span', { class: `badge ${t.status}` }, STATUS[t.status] + (rank ? ` · ${answered}/${t.participants.length} réponses` : '')),
@@ -193,7 +211,7 @@ function rankingTable(rank) {
       const isAlive = p && p.status === 'alive';
       return h('tr', { class: isAlive ? '' : 'out' },
         h('td', { class: 'num' }, r.rank ?? '—'),
-        h('td', {}, h('div', { class: 'who' }, portrait(r.player, 's'), r.player.name)),
+        h('td', {}, h('div', { class: 'who' }, portrait(r.player, 'xs'), h('div', {}, r.player.name, h('div', { class: 'tag' }, r.player.character || '')))),
         h('td', { class: 'small' }, r.submitted ? (typeof r.answer === 'string' ? r.answer : JSON.stringify(r.answer)) : h('span', { class: 'muted' }, 'pas encore répondu')),
         h('td', { class: 'small ' + (r.score > 0 ? 'ok' : 'ko') }, r.detail ?? ''),
         h('td', { class: 'r small' }, formatTime(r.timeMs)),
@@ -221,25 +239,44 @@ async function withNewCode(fn) {
 }
 
 // ---------- Formulaire joueur ----------
+function setPreview(id, node) {
+  node.id = id;
+  $('#' + id).replaceWith(node);
+}
+// Aperçu de l'image du personnage tapé ou choisi dans la liste.
+function updateCharPreview() {
+  const name = $('#p-char').value.trim();
+  if (pendingChar) return;
+  const v = charV(name);
+  setPreview('c-preview', name && v ? charPortrait(name, v, 'm') : h('div', { class: 'portrait m' }, h('span', {}, name ? initials(name) : '?')));
+  $('#c-note').textContent = !name ? 'Choisis un personnage.'
+    : v ? 'Image déjà enregistrée. Choisis un fichier pour la remplacer.'
+    : 'Pas encore d’image pour ce personnage : ajoute-la une fois, elle sera réutilisée.';
+}
 function resetPlayerForm() {
-  editingId = null; pendingPhoto = null;
+  editingId = null; pendingPhoto = null; pendingChar = null;
   $('#player-form').reset();
-  $('#p-preview').replaceChildren(h('span', {}, '?'));
+  setPreview('p-preview', h('div', { class: 'portrait m' }, h('span', {}, '?')));
+  updateCharPreview();
+  $('#player-form-title').textContent = 'Ajouter un joueur';
   $('#p-submit').textContent = 'Ajouter le joueur';
   $('#p-cancel').hidden = true;
 }
 function editPlayer(p) {
-  editingId = p.id; pendingPhoto = null;
+  resetPlayerForm();
+  editingId = p.id;
   $('#p-name').value = p.name;
   $('#p-char').value = p.character || '';
-  $('#p-photo').value = '';
-  $('#p-preview').replaceWith(Object.assign(portrait({ ...p, status: 'alive' }, 'm'), { id: 'p-preview' }));
+  setPreview('p-preview', portrait({ ...p, status: 'alive' }, 'm'));
+  updateCharPreview();
+  $('#player-form-title').textContent = 'Modifier ' + p.name;
   $('#p-submit').textContent = 'Enregistrer';
   $('#p-cancel').hidden = false;
   $('#player-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
   $('#p-name').focus();
 }
 $('#p-cancel').addEventListener('click', resetPlayerForm);
+$('#p-char').addEventListener('input', updateCharPreview);
 $('#p-photo').addEventListener('change', async e => {
   const file = e.target.files[0];
   if (!file) return;
@@ -248,12 +285,26 @@ $('#p-photo').addEventListener('change', async e => {
     $('#p-preview').replaceChildren(h('img', { src: pendingPhoto, alt: '' }));
   } catch (ex) { showErr(ex); }
 });
+$('#c-photo').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    pendingChar = await resizeImage(file, 400, 'top');
+    setPreview('c-preview', h('div', { class: 'portrait m' }, h('img', { src: pendingChar, alt: '' })));
+    $('#c-note').textContent = 'Nouvelle image, enregistrée avec le joueur.';
+  } catch (ex) { showErr(ex); }
+});
 $('#player-form').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('#p-name').value.trim();
+  const character = $('#p-char').value.trim().slice(0, 60);
   if (!name) return;
-  const body = { name: name.slice(0, 60), character: $('#p-char').value.trim().slice(0, 60) };
+  if (pendingChar && !character) return showErr(new Error('Indique le nom du personnage pour enregistrer son image.'));
+  const body = { name: name.slice(0, 60), character };
   const ok = await act(async () => {
+    if (pendingChar) {
+      await must(sb.from('speed_characters').upsert({ name: character, photo: pendingChar, photo_v: charV(character) + 1, updated_at: new Date().toISOString() }, { onConflict: 'name' }));
+    }
     if (editingId) {
       const p = state.players.find(x => x.id === editingId);
       if (pendingPhoto) Object.assign(body, { photo: pendingPhoto, photo_v: (p ? p.photo_v : 0) + 1 });

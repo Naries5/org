@@ -40,7 +40,9 @@ Dans `config.js`, remplace les deux valeurs par celles de Supabase → **Project
 
 ## Speeds (`/speed`)
 Mini-site pour les survivor speeds Discord : profils joueurs avec code, épreuves, éliminations, classements.
-- **Mise en place** : lancer `update-35-speed.sql` dans Supabase (une seule fois).
+- **Mise en place** : lancer `update-35-speed.sql` puis `update-36-speed-cast.sql` dans Supabase (une seule fois).
+- **Cast secret** : tant qu'il n'est pas révélé (réglages de la speed), chaque joueur ne voit que son profil et sa propre place. Le compteur F part du nombre de places (16 par défaut) moins les éliminés.
+- **Images des personnages** : ajoutées une fois depuis le formulaire joueur, réutilisées ensuite (table `speed_characters`).
 - **Joueurs** : `/speed`, connexion avec le code envoyé par l'organisateur (pas de compte nécessaire).
 - **Organisation** : `/speed/admin`, réservé aux admins et au propriétaire du site (connexion Discord).
 - Fichiers dans `speed-files/`. Les types d'épreuves sont dans `speed-files/types.js` (un objet par type : formulaire admin, affichage joueur, correction).
