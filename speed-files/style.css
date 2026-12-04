@@ -785,8 +785,8 @@ button.shield.on { filter: none; opacity: 1; }
 .ml-words { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
 .ml-words .done { text-decoration: line-through; color: #9a94a8; }
 /* Memory */
-.mem-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100%, 380px); }
-.mem-card { aspect-ratio: 1; font-size: 34px; border-radius: 12px; background: #1b1830; color: #fff; padding: 0; }
+.mem-board { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: min(100%, 600px); }
+.mem-card { aspect-ratio: 1; font-size: 38px; border-radius: 12px; background: #1b1830; color: #fff; padding: 0; }
 .mem-card.up { background: #faf8f3; border: 2px solid #e4dfd3; }
 .mem-card.ok { background: #d8f2e1; border-color: #2ea05a; }
 /* Admin */

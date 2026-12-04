@@ -3,11 +3,11 @@
 // et fabrique les grilles côté admin.
 (function () {
   const STATIONS = [
-    { key: 'fil', name: 'Le Fil', icon: '〰️', desc: 'Relie les numéros dans l’ordre en passant par toutes les cases, sans traverser les murs. 3 grilles.' },
+    { key: 'fil', name: 'Le Fil', icon: '〰️', desc: 'Relie les numéros dans l’ordre en passant par toutes les cases, sans traverser les murs. 4 grilles.' },
     { key: 'sudoku', name: 'Sudoku', icon: '🔢', desc: 'Chaque ligne, colonne et carré contient 1 à 9 une seule fois. 2 grilles.' },
-    { key: 'mot', name: 'Mot mystère', icon: '🟩', desc: 'Trouve le mot en peu d’essais : vert = bien placée, jaune = mal placée, gris = absente. 3 mots.' },
+    { key: 'mot', name: 'Mot mystère', icon: '🟩', desc: 'Trouve le mot en 6 essais : vert = bien placée, jaune = mal placée, gris = absente. Raté ? Mot suivant. Il faut en trouver 3.' },
     { key: 'meles', name: 'Mots mêlés', icon: '🔤', desc: 'Retrouve tous les mots de la liste dans la grille, dans tous les sens. 1 grille.' },
-    { key: 'memory', name: 'Memory', icon: '🃏', desc: 'Retourne les cartes deux par deux et retrouve toutes les paires. 1 plateau.' },
+    { key: 'memory', name: 'Memory', icon: '🃏', desc: 'Retourne les cartes deux par deux et retrouve les 15 paires. 1 plateau.' },
   ];
   const ST = Object.fromEntries(STATIONS.map(s => [s.key, s]));
   const rnd = n => Math.floor(Math.random() * n);
@@ -85,8 +85,8 @@
     }
     throw new Error('Impossible de placer tous les mots mêlés : moins de mots ou plus courts.');
   }
-  const MEMO_SYMBOLS = ['🐻', '🔪', '🎲', '🍩', '🎹', '📷', '🔬', '🎮', '🍙', '⚾', '🧪', '📚', '🗡️', '👑', '🌸', '🎤'];
-  const genMemory = () => ({ cards: shuffle([...shuffle(MEMO_SYMBOLS).slice(0, 8)].flatMap(s => [s, s])) });
+  const MEMO_SYMBOLS = ['🐻', '🔪', '🎲', '🍩', '🎹', '📷', '🔬', '🎮', '🍙', '⚾', '🧪', '📚', '🗡️', '👑', '🌸', '🎤', '🧸', '💊', '🎨', '🔮'];
+  const genMemory = () => ({ cards: shuffle([...shuffle(MEMO_SYMBOLS).slice(0, 15)].flatMap(s => [s, s])) });
 
   // Coffre : 5 indices vrais, aucun suffisant seul, tous nécessaires, une seule solution ensemble
   const perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
@@ -132,14 +132,15 @@
     const melesWords = String(c.meles_words || DEFAULT_MELES).split(/[,;]+/).map(w => plain(w).toUpperCase()).filter(Boolean);
     const symbols = String(c.symbols || '🔥 🌊 🗿 🌙 ⚡').trim().split(/\s+/).filter(Boolean);
     if (symbols.length !== 5) throw new Error('Il faut exactement 5 symboles pour le coffre, séparés par des espaces.');
-    if (motWords.length && motWords.length !== 3) throw new Error('Mot mystère : donne exactement 3 mots (ou laisse vide).');
+    if (motWords.length && motWords.length < 6) throw new Error('Mot mystère : donne au moins 6 mots (ou laisse vide pour 12 mots au hasard).');
     const st = g.stations || {};
     const out = {
-      fil: st.fil || { grids: [genFil(5, 6, 3), genFil(6, 7, 5), genFil(6, 6, 6)] },
+      fil: st.fil && st.fil.grids.length >= 4 ? st.fil : { grids: [genFil(5, 6, 3), genFil(6, 7, 5), genFil(6, 6, 6), genFil(7, 8, 7)] },
       sudoku: st.sudoku || (() => { const a = genSudoku(34), b = genSudoku(32); return { puzzles: [a.puzzle, b.puzzle], solutions: [a.solution, b.solution] }; })(),
-      mot: st.mot && (!motWords.length || motWords.join() === st.mot.words.join()) ? st.mot : { words: motWords.length ? motWords : await randomWords(3), tries: 6 },
+      // Réserve de mots : un mot raté passe au suivant ; il faut en trouver 3
+      mot: st.mot && (motWords.length ? motWords.join() === st.mot.words.join() : st.mot.words.length >= 8) ? st.mot : { words: motWords.length ? motWords : await randomWords(12), tries: 6, need: 3 },
       meles: st.meles && melesWords.join() === st.meles.words.join() ? st.meles : genMeles(melesWords, 11),
-      memory: st.memory || genMemory(),
+      memory: st.memory && st.memory.cards.length >= 30 ? st.memory : genMemory(),
     };
     const chest = g.chest && g.chest.symbols.join() === symbols.join() ? g.chest : genChest(symbols);
     return { stations: out, chest };
@@ -155,7 +156,7 @@
       const wall = new Set((g.walls || []).map(([a, b]) => Math.min(a, b) + '-' + Math.max(a, b)));
       const blocked = (a, b) => wall.has(Math.min(a, b) + '-' + Math.max(a, b));
       const adj = (a, b) => (Math.abs(a - b) === n) || (Math.abs(a - b) === 1 && Math.floor(a / n) === Math.floor(b / n));
-      let path = [];
+      let path = [], solved = false;
       const cells = [...Array(N).keys()].map(i => h('div', { class: 'fil-cell', 'data-i': String(i) }, nums[i] ? h('b', {}, String(nums[i])) : ''));
       cells.forEach((el, i) => { for (const [a, b] of g.walls || []) { const lo = Math.min(a, b), hi = Math.max(a, b); if (lo === i && hi === i + 1) el.classList.add('wr'); if (lo === i && hi === i + n) el.classList.add('wb'); } });
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', `0 0 ${n} ${n}`); svg.classList.add('fil-svg');
@@ -166,10 +167,10 @@
         line.setAttribute('points', path.map(i => `${i % n + 0.5},${Math.floor(i / n) + 0.5}`).join(' '));
         cells.forEach((c, i) => c.classList.toggle('on', path.includes(i)));
         status.textContent = `Grille ${gi + 1} / ${grids.length} · ${path.length} / ${N} cases`;
-        if (path.length === N && nums[path[N - 1]] === max) setTimeout(() => { gi++; gi < grids.length ? draw() : done({}); }, 350);
+        if (!solved && path.length === N && nums[path[N - 1]] === max) { solved = true; setTimeout(() => { gi++; gi < grids.length ? draw() : done({}); }, 350); }
       };
       const tryAdd = i => {
-        if (i == null) return;
+        if (i == null || solved) return;
         const k = path.indexOf(i);
         if (k >= 0) { path = path.slice(0, k + 1); return paint(); }
         const last = path[path.length - 1];
@@ -197,15 +198,18 @@
     const box = h('div', { class: 'st-puzzle' });
     const draw = () => {
       const given = puzzles[pi], val = given.split('').map(Number);
-      let sel = -1;
+      let sel = -1, solvedS = false;
       const cells = val.map((v, i) => h('button', { type: 'button', class: 'sd-cell' + (v ? ' given' : '') + (i % 9 === 2 || i % 9 === 5 ? ' br' : '') + (Math.floor(i / 9) === 2 || Math.floor(i / 9) === 5 ? ' bb' : ''),
         onclick: () => { if (!Number(given[i])) { sel = i; paint(); } } }, v ? String(v) : ''));
       const conflict = i => { const v = val[i]; if (!v) return false; const r = Math.floor(i / 9), c = i % 9, br = r - r % 3, bc = c - c % 3;
         for (let k = 0; k < 9; k++) { const a = r * 9 + k, b = k * 9 + c, d = (br + Math.floor(k / 3)) * 9 + bc + k % 3; if ((a !== i && val[a] === v) || (b !== i && val[b] === v) || (d !== i && val[d] === v)) return true; } return false; };
       const paint = () => {
-        cells.forEach((el, i) => { el.textContent = val[i] ? String(val[i]) : ''; el.classList.toggle('sel', i === sel); el.classList.toggle('bad', conflict(i)); });
+        // Aucune indication d'erreur pendant la saisie ; seulement quand la grille est pleine
+        cells.forEach((el, i) => { el.textContent = val[i] ? String(val[i]) : ''; el.classList.toggle('sel', i === sel); });
         status.textContent = `Grille ${pi + 1} / ${puzzles.length}`;
-        if (val.every(Boolean) && !val.some((_, i) => conflict(i))) { sols.push(val.join('')); setTimeout(() => { pi++; pi < puzzles.length ? draw() : done({ grids: sols }); }, 350); }
+        const full = val.every(Boolean), good = full && !val.some((_, i) => conflict(i));
+        note.textContent = full && !good ? 'La grille est pleine mais pas juste : il y a une erreur quelque part.' : '\u00a0';
+        if (good && !solvedS) { solvedS = true; sols.push(val.join('')); setTimeout(() => { pi++; pi < puzzles.length ? draw() : done({ grids: sols }); }, 350); }
       };
       const put = v => { if (sel < 0 || Number(given[sel])) return; val[sel] = v; paint(); };
       const pad = h('div', { class: 'sd-pad' }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(v => h('button', { type: 'button', onclick: () => put(v) }, String(v))), h('button', { type: 'button', onclick: () => put(0) }, '⌫'));
@@ -213,7 +217,8 @@
         else if (e.key.startsWith('Arrow') && sel >= 0) { const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -9, ArrowDown: 9 }[e.key]; sel = Math.max(0, Math.min(80, sel + d)); paint(); e.preventDefault(); } };
       box.tabIndex = 0;
       const status = h('div', { class: 'st-status' });
-      box.replaceChildren(status, h('div', { class: 'sd-board' }, cells), pad);
+      const note = h('p', { class: 'small muted' }, '\u00a0');
+      box.replaceChildren(status, h('div', { class: 'sd-board' }, cells), pad, note);
       paint();
     };
     draw();
@@ -221,15 +226,18 @@
   }
 
   function motStation(cfg, done, api) {
-    const lens = cfg.lens || [], tries = cfg.tries || 6; let wi = 0; const found = [];
+    const lens = cfg.lens || [], tries = cfg.tries || 6, need = Math.min(cfg.need || 3, lens.length);
+    let wi = 0; const found = [];
     const box = h('div', { class: 'st-puzzle' });
     const draw = () => {
       const L = lens[wi]; let rows = [], locked = false;
       const grid = h('div', { class: 'mm-grid' });
-      const msg = h('div', { class: 'wg-msg' }, ' ');
+      const msg = h('div', { class: 'wg-msg' }, '\u00a0');
       const input = h('input', { type: 'text', class: 'wg-input', maxlength: String(L), placeholder: `${L} lettres puis Entrée`, autocomplete: 'off', spellcheck: 'false' });
       const paint = () => grid.replaceChildren(...[...Array(tries).keys()].map(r => h('div', { class: 'mm-row', style: `grid-template-columns:repeat(${L},1fr)` },
         [...Array(L).keys()].map(k => { const row = rows[r]; return h('span', { class: 'mm-cell ' + (row ? 'c-' + row.c[k] : '') }, row ? row.g[k].toUpperCase() : ''); }))));
+      // Mot suivant de la réserve (on repasse sur les mots ratés si elle est épuisée)
+      const next = () => { wi = (wi + 1) % lens.length; draw(); };
       const go = async () => {
         if (locked) return;
         const g = plain(input.value);
@@ -238,17 +246,18 @@
         locked = true;
         try {
           const c = await api.guess(wi, g);
-          rows.push({ g, c }); input.value = ''; msg.textContent = ' '; paint();
-          if (c === 'v'.repeat(L)) { found.push(g); msg.textContent = 'Trouvé !'; return setTimeout(() => { wi++; wi < lens.length ? draw() : done({ words: found }); }, 700); }
-          if (rows.length >= tries) {
-            msg.textContent = 'Plus d’essais : la grille se vide dans 15 secondes.';
-            return setTimeout(() => { rows = []; locked = false; msg.textContent = 'Nouvelle série d’essais, même mot.'; paint(); }, 15000);
+          rows.push({ g, c }); input.value = ''; msg.textContent = '\u00a0'; paint();
+          if (c === 'v'.repeat(L)) {
+            if (!found.includes(g)) found.push(g);
+            msg.textContent = 'Trouvé !';
+            return setTimeout(() => { found.length >= need ? done({ words: found }) : next(); }, 800);
           }
+          if (rows.length >= tries) { msg.textContent = 'Raté ! Nouveau mot…'; return setTimeout(next, 1500); }
         } catch (e) { msg.textContent = e.message; }
         locked = false;
       };
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-      box.replaceChildren(h('div', { class: 'st-status' }, `Mot ${wi + 1} / ${lens.length}`), grid, input, msg);
+      box.replaceChildren(h('div', { class: 'st-status' }, `Mots trouvés : ${found.length} / ${need}`), grid, input, msg);
       paint(); setTimeout(() => input.focus(), 50);
     };
     window.SPEED_DICT.load().catch(() => {});
@@ -479,7 +488,7 @@
       { key: 'lock_s', label: 'Blocage du coffre après un mauvais code', kind: 'select', options: [['10', '10 secondes'], ['15', '15 secondes'], ['20', '20 secondes'], ['5', '5 secondes']] },
       { key: 'bonus_s', label: 'Bonus si toute la tribu choisit « Aléatoire »', kind: 'select', options: [['30', '30 secondes'], ['60', '60 secondes'], ['0', 'pas de bonus']] },
       { key: 'symbols', label: 'Les 5 symboles du coffre (séparés par des espaces)', kind: 'text', value: '🔥 🌊 🗿 🌙 ⚡' },
-      { key: 'mot_words', label: 'Mot mystère : 3 mots séparés par des virgules (vide = tirés au hasard)', kind: 'text' },
+      { key: 'mot_words', label: 'Mot mystère : réserve d’au moins 6 mots séparés par des virgules (vide = 12 mots au hasard). Il faut en trouver 3.', kind: 'text' },
       { key: 'meles_words', label: 'Mots mêlés : mots à cacher, séparés par des virgules', kind: 'text', value: DEFAULT_MELES },
       { key: 'gen', label: '', kind: 'hidden' },
     ],
@@ -489,12 +498,14 @@
       c.stations = g.stations; c.chest = g.chest; c.gen = JSON.stringify(g);
     },
     validate(c) { if (!c.stations || !c.chest) return 'Grilles manquantes : clique sur « Générer les grilles ».'; },
+    // Épreuves générées avant : 4 grilles du Fil, réserve de mots, memory de 15 paires
+    needsUpgrade: c => !!(c.stations && (c.stations.fil.grids.length < 4 || c.stations.mot.words.length < 6 || c.stations.memory.cards.length < 30)),
     publicConfig: c => ({
       minutes: Number(c.minutes) || 20, lock_s: Number(c.lock_s) || 10, bonus_s: Number(c.bonus_s) || 0,
       stations: {
         fil: { grids: c.stations.fil.grids.map(g => ({ n: g.n, nums: g.nums, walls: g.walls })) },
         sudoku: { puzzles: c.stations.sudoku.puzzles },
-        mot: { lens: c.stations.mot.words.map(w => w.length), tries: c.stations.mot.tries || 6 },
+        mot: { lens: c.stations.mot.words.map(w => w.length), tries: c.stations.mot.tries || 6, need: c.stations.mot.need || 3 },
         meles: { n: c.stations.meles.n, grid: c.stations.meles.grid, words: c.stations.meles.words },
         memory: { cards: c.stations.memory.cards },
       },
@@ -524,7 +535,7 @@
     return h('div', { class: 'st-sum' },
       h('p', {}, h('b', {}, 'Code du coffre : '), g.chest.order.join(' ')),
       h('ul', {}, STATIONS.map(st => h('li', {}, `${st.icon} ${st.name} → `, h('i', {}, g.chest.clues[st.key])))),
-      h('p', { class: 'small muted' }, `Mot mystère : ${g.stations.mot.words.join(', ')} · Mots mêlés : ${g.stations.meles.words.length} mots · Sudoku : 2 grilles · Le Fil : ${g.stations.fil.grids.map(x => x.n + '×' + x.n).join(', ')} · Memory : ${g.stations.memory.cards.length} cartes`));
+      h('p', { class: 'small muted' }, `Mot mystère (3 à trouver) : ${g.stations.mot.words.join(', ')} · Mots mêlés : ${g.stations.meles.words.length} mots · Sudoku : 2 grilles · Le Fil : ${g.stations.fil.grids.map(x => x.n + '×' + x.n).join(', ')} · Memory : ${g.stations.memory.cards.length} cartes`));
   }
   window.SPEED_STRATEGE = { STATIONS };
 })();
