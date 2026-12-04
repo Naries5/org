@@ -707,3 +707,4 @@ button.shield.on { filter: none; opacity: 1; }
 .edit-head { font-family: var(--display); font-size: 28px; margin: 0 0 14px; }
 .edit-actions { position: sticky; bottom: 0; padding: 14px 0; background: linear-gradient(transparent, var(--bg, #141116) 30%); }
 @media (max-width: 900px) { .prog-row { grid-template-columns: 70px 1fr; } .prog-state, .prog-actions { grid-column: 2; justify-content: flex-start; } }
+.login-text { font-size: 18px; line-height: 1.5; margin: 0 0 16px; }

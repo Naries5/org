@@ -42,9 +42,7 @@ function showLogin(message = '') {
   const btn = h('button', { type: 'submit', class: 'accent' }, 'Entrer');
   app.replaceChildren(h('div', { class: 'login-screen', style: `background-image:url(${LOGIN_BG})` },
     h('div', { class: 'login-card' },
-      h('div', { class: 'kicker' }, 'ORG-Central · Speed'),
-      h('h1', {}, 'Bienvenue'),
-      h('p', { class: 'muted' }, 'Entre le code que l’organisateur t’a envoyé en message privé.'),
+      h('p', { class: 'login-text' }, 'Pour te connecter, écris ici ton code de joueur. Naries, ce beau gosse, a dû te l’envoyer !'),
       h('form', {
         onsubmit: async e => {
           e.preventDefault();
