@@ -488,16 +488,33 @@
         const list = h('div', { class: 'px-list' });
         const input = h('input', { type: 'text', class: 'wg-input px-input', placeholder: 'Propose un mot puis Entrée', autocomplete: 'off', spellcheck: 'false' });
         const say = (text, cls) => { msg.textContent = text; msg.className = 'wg-msg ' + (cls || ''); };
+        // Mots proches : le mot proposé s'affiche en gris dans la case, d'autant plus visible qu'il est proche
+        const best = new Map();  // élément -> similarité affichée
+        const near = (el, sim, label) => {
+          if (!el || !el.classList.contains('px-h') || (best.get(el) || 0) >= sim) return;
+          best.set(el, sim);
+          el.replaceChildren(h('i', {}, label));
+          el.classList.add('px-near');
+          const a = Math.max(0, Math.min(1, (sim - 0.35) / 0.45));
+          el.style.color = `rgba(255,255,255,${(0.28 + a * 0.67).toFixed(2)})`;
+        };
+        const reveal = (el, w, fresh) => {
+          if (!el) return;
+          el.textContent = w; el.className = 'px-w' + (fresh ? ' px-new' : ''); el.style.width = ''; el.style.color = ''; best.delete(el);
+        };
+        const labelOf = w => { const g = guesses.find(x => x[0] === w); return (g && g[2]) || w; };
         const show = (res, fresh) => {
           textEls.forEach(e => e.classList.remove('px-new'));
-          for (const hits of Object.values(res)) {
-            (hits.text || []).forEach(([i, w]) => { const e = textEls[i]; if (!e) return; e.textContent = w; e.className = 'px-w' + (fresh ? ' px-new' : ''); e.style.width = ''; });
-            (hits.title || []).forEach(([i, w]) => { const e = titleEls[i]; if (!e) return; e.textContent = w; e.className = 'px-w'; e.style.width = ''; titleRevealed.add(i); });
+          for (const [w, hits] of Object.entries(res)) {
+            (hits.text || []).forEach(([i, x]) => reveal(textEls[i], x, fresh));
+            (hits.title || []).forEach(([i, x]) => { reveal(titleEls[i], x, false); titleRevealed.add(i); });
+            (hits.near_text || []).forEach(([i, sim]) => near(textEls[i], sim, labelOf(w)));
+            (hits.near_title || []).forEach(([i, sim]) => near(titleEls[i], sim, labelOf(w)));
           }
         };
         const drawList = () => {
           count.textContent = `${guesses.length} essai${guesses.length > 1 ? 's' : ''}`;
-          list.replaceChildren(...guesses.slice().reverse().map(([w, n]) => h('div', { class: 'px-g' + (n ? '' : ' px-zero') }, h('span', {}, w), h('b', {}, String(n)))));
+          list.replaceChildren(...guesses.slice().reverse().map(([w, n, raw]) => h('div', { class: 'px-g' + (n ? '' : ' px-zero') }, h('span', {}, raw || w), h('b', {}, String(n)))));
         };
         const won = () => tit.every((t, i) => !t.l || titleRevealed.has(i));
         const finish = why => {
@@ -515,7 +532,7 @@
             const res = await ctx.guess([w]);
             const hits = res[w] || { text: [], title: [] };
             const n = (hits.text || []).length + (hits.title || []).length;
-            guesses.push([w, n]); if (memo) memo.set(guesses);
+            guesses.push([w, n, raw.trim().toLowerCase()]); if (memo) memo.set(guesses);
             show(res, true); drawList();
             say(n ? `« ${raw.trim()} » : ${n} fois` : `« ${raw.trim()} » : absent`, n ? 'ok' : 'ko');
             if (won()) setTimeout(() => finish('Bravo, tu as trouvé la page !'), 1200);

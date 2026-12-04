@@ -45,7 +45,7 @@ function testTrial(t) {
     const start = Date.now();
     const body = h('div', {});
     panel.replaceChildren(h('h2', { class: 'panel-title' }, t.title), body);
-    type.render(body, cfg, async answer => done(answer, Date.now() - start), null, { startedAt: start, guess: words => Promise.resolve(type.localGuess ? type.localGuess(t.config || {}, words) : {}) });
+    type.render(body, cfg, async answer => done(answer, Date.now() - start), null, { startedAt: start, guess: words => t.type === 'pedantix' ? must(sb.rpc('speed_pedantix_test', { p_trial: t.id, p_words: words })) : Promise.resolve(type.localGuess ? type.localGuess(t.config || {}, words) : {}) });
   };
   // 3. Résultat calculé sur place
   const done = (answer, ms) => {
@@ -69,3 +69,35 @@ function videoEmbedAdmin(url) {
   if (/^https:\/\//.test(url)) return h('div', { class: 'video' }, h('video', { src: url, controls: true, playsinline: true }));
   return null;
 }
+
+// Vocabulaire du Pédantix (mots proches) : 60 000 mots et leurs vecteurs, envoyés une fois dans la table speed_vectors.
+const VOCAB_SIZE = 60000, VOCAB_DIM = 128;
+async function vocabStatus() {
+  const el = $('#vocab-status'); if (!el) return;
+  const { count, error } = await sb.from('speed_vectors').select('word', { count: 'exact', head: true });
+  if (error) { el.textContent = 'Lance d’abord update-50-speed-pedantix-proximite.sql.'; $('#vocab-install').disabled = true; return; }
+  el.textContent = count >= VOCAB_SIZE ? `Installé (${count.toLocaleString('fr-FR')} mots) ✓` : `${(count || 0).toLocaleString('fr-FR')} / ${VOCAB_SIZE.toLocaleString('fr-FR')} mots installés`;
+  $('#vocab-install').textContent = count >= VOCAB_SIZE ? 'Réinstaller' : 'Installer le vocabulaire';
+  $('#vocab-install').disabled = false;
+}
+$('#vocab-install') && $('#vocab-install').addEventListener('click', async () => {
+  const btn = $('#vocab-install'), el = $('#vocab-status');
+  btn.disabled = true;
+  try {
+    el.textContent = 'Téléchargement…';
+    const [txt, bin] = await Promise.all([
+      fetch('/speed-files/proximite-fr.txt?v=1').then(r => r.text()),
+      fetch('/speed-files/proximite-fr.bin?v=1').then(r => r.arrayBuffer()),
+    ]);
+    const words = txt.split('\n'), vecs = new Int8Array(bin);
+    if (vecs.length !== words.length * VOCAB_DIM) throw new Error('Fichiers du vocabulaire incohérents.');
+    const STEP = 1000;
+    for (let i = 0; i < words.length; i += STEP) {
+      const rows = words.slice(i, i + STEP).map((word, j) => ({ word, vec: Array.from(vecs.subarray((i + j) * VOCAB_DIM, (i + j + 1) * VOCAB_DIM)) }));
+      await must(sb.from('speed_vectors').upsert(rows, { onConflict: 'word' }));
+      el.textContent = `Envoi… ${Math.min(i + STEP, words.length).toLocaleString('fr-FR')} / ${words.length.toLocaleString('fr-FR')}`;
+    }
+    flash('Vocabulaire installé ✓');
+  } catch (e) { showErr(e); }
+  await vocabStatus();
+});

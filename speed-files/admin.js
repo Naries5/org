@@ -217,6 +217,7 @@ function showTab(name) {
   store.set('localStorage', TAB_KEY, name);
   if (name === 'programme' && typeof buildProgramme === 'function' && eventId) buildProgramme(); // liste des épreuves à jour
   if (name === 'tester' && eventId && typeof renderTestList === 'function') renderTestList();
+  if (name === 'reglages' && typeof vocabStatus === 'function') vocabStatus();
 }
 document.querySelectorAll('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 showTab(['joueurs', 'epreuves', 'programme', 'tester', 'reglages', 'direct'].includes(store.get('localStorage', TAB_KEY)) ? store.get('localStorage', TAB_KEY) : 'joueurs');

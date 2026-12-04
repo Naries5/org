@@ -687,3 +687,5 @@ button.shield.on { filter: none; opacity: 1; }
 .px-g.px-zero { color: #9a94a8; }
 @media (max-width: 860px) { .px-main { grid-template-columns: 1fr; } .px-side { position: static; order: -1; } }
 .px-input { text-transform: none; text-align: left; letter-spacing: 0; }
+.px-h { line-height: 1.15em; text-align: center; overflow: hidden; white-space: nowrap; }
+.px-near i { font-size: .8em; vertical-align: top; }

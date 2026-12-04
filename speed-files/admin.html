@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=20">
+  <link rel="stylesheet" href="/speed-files/style.css?v=21">
 </head>
 <body class="admin">
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
@@ -209,6 +209,11 @@
       <div class="tab" data-panel="reglages" hidden>
       <!-- Réglages -->
       <section class="card">
+        <div class="card-title">Pédantix : mots proches</div>
+        <p class="note">Pour que les mots proches s’affichent en gris (comme sur le vrai Pédantix), installe une fois le vocabulaire : 60 000 mots, environ une minute.</p>
+        <div class="row"><span id="vocab-status" class="muted">…</span><button type="button" id="vocab-install">Installer le vocabulaire</button></div>
+      </section>
+      <section class="card">
         <form id="settings-form">
           <div class="grid3">
             <div><label for="s-title">Nom</label><input id="s-title" type="text" maxlength="120" required></div>
@@ -263,10 +268,10 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=20"></script>
-  <script src="/speed-files/types.js?v=20"></script>
-  <script src="/speed-files/admin.js?v=20"></script>
-  <script src="/speed-files/admin-flow.js?v=20"></script>
-  <script src="/speed-files/admin-test.js?v=20"></script>
+  <script src="/speed-files/common.js?v=21"></script>
+  <script src="/speed-files/types.js?v=21"></script>
+  <script src="/speed-files/admin.js?v=21"></script>
+  <script src="/speed-files/admin-flow.js?v=21"></script>
+  <script src="/speed-files/admin-test.js?v=21"></script>
 </body>
 </html>
