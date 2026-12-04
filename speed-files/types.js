@@ -478,8 +478,10 @@
         const limit = (Number(config.minutes) || 0) * 60000;
         const endAt = limit ? ((ctx && ctx.startedAt) || Date.now()) + limit : 0;
         const guesses = (memo && memo.get()) || [];   // [mot normalisé, nombre]
-        const textEls = toks.map(t => t.l ? h('span', { class: 'px-h', style: `width:${t.l * 0.62 + 0.3}em`, title: `${t.l} lettre${t.l > 1 ? 's' : ''}` }) : t.t === '\n' ? h('br', {}) : h('span', { class: 'px-t' }, t.t));
-        const titleEls = tit.map(t => t.l ? h('span', { class: 'px-h', style: `width:${t.l * 0.62 + 0.3}em` }) : h('span', { class: 'px-t' }, t.t));
+        // Case cachée : largeur selon le nombre de lettres ; un clic affiche ce nombre
+        const hidden = l => h('span', { class: 'px-h', 'data-len': String(l), style: `min-width:${l * 0.62 + 0.3}em` });
+        const textEls = toks.map(t => t.l ? hidden(t.l) : t.t === '\n' ? h('br', {}) : h('span', { class: 'px-t' }, t.t));
+        const titleEls = tit.map(t => t.l ? hidden(t.l) : h('span', { class: 'px-t' }, t.t));
         const titleRevealed = new Set();
         let sent = false, busy = false;
         const box = h('div', { class: 'px' });
@@ -494,14 +496,14 @@
         const near = (el, sim, label) => {
           if (!el || !el.classList.contains('px-h') || (best.get(el) || 0) >= sim) return;
           best.set(el, sim);
-          el.replaceChildren(h('i', {}, label));
+          el.replaceChildren(h('i', {}, label));  // la case s'élargit si le mot proche est plus long
           el.classList.add('px-near');
           const a = Math.max(0, Math.min(1, (sim - 0.35) / 0.45));
           el.style.color = `rgba(255,255,255,${(0.28 + a * 0.67).toFixed(2)})`;
         };
         const reveal = (el, w, fresh) => {
           if (!el) return;
-          el.textContent = w; el.className = 'px-w' + (fresh ? ' px-new' : ''); el.style.width = ''; el.style.color = ''; best.delete(el);
+          el.textContent = w; el.className = 'px-w' + (fresh ? ' px-new' : ''); el.style.minWidth = ''; el.style.color = ''; best.delete(el);
         };
         const labelOf = w => { const g = guesses.find(x => x[0] === w); return (g && g[2]) || w; };
         const show = (res, fresh) => {
@@ -509,8 +511,10 @@
           for (const [w, hits] of Object.entries(res)) {
             (hits.text || []).forEach(([i, x]) => reveal(textEls[i], x, fresh));
             (hits.title || []).forEach(([i, x]) => { reveal(titleEls[i], x, false); titleRevealed.add(i); });
-            (hits.near_text || []).forEach(([i, sim]) => near(textEls[i], sim, labelOf(w)));
-            (hits.near_title || []).forEach(([i, sim]) => near(titleEls[i], sim, labelOf(w)));
+            // Pas de mots proches pour les mots d'une ou deux lettres (ni proposés, ni cachés)
+            if (w.length <= 2) continue;
+            (hits.near_text || []).forEach(([i, sim]) => (toks[i] && toks[i].l > 2) && near(textEls[i], sim, labelOf(w)));
+            (hits.near_title || []).forEach(([i, sim]) => (tit[i] && tit[i].l > 2) && near(titleEls[i], sim, labelOf(w)));
           }
         };
         const drawList = () => {
@@ -557,6 +561,12 @@
             h('div', { class: 'px-side' }, input, msg, list,
               h('div', { class: 'actions', style: 'justify-content:center' }, h('button', { type: 'button', onclick: () => { if (confirm('Abandonner et envoyer ? Ton score sera la part du texte révélée.')) finish('Envoyé.'); } }, 'Abandonner')))));
         root.append(box);
+        box.addEventListener('click', e => {
+          const el = e.target.closest && e.target.closest('.px-h');
+          if (!el) return;
+          el.classList.add('px-show'); clearTimeout(el._t);
+          el._t = setTimeout(() => el.classList.remove('px-show'), 1500);
+        });
         drawList();
         if (guesses.length) ctx.guess(guesses.map(g => g[0])).then(res => { show(res, false); if (won()) finish('Bravo, tu as trouvé la page !'); }).catch(e => say(e.message, 'ko'));
         if (endAt && endAt - Date.now() <= 0) finish('Temps écoulé !');

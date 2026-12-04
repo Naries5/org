@@ -678,7 +678,7 @@ button.shield.on { filter: none; opacity: 1; }
 .px-main { display: grid; grid-template-columns: 1fr 300px; gap: 28px; align-items: start; }
 .px-page { font-size: 17px; line-height: 2.05; }
 .px-title { font-family: var(--display); font-size: 26px; line-height: 1.6; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid #e4dfd3; }
-.px-h { display: inline-block; height: 1.15em; vertical-align: -0.18em; background: #2a2533; border-radius: 3px; }
+.px-h { display: inline-block; height: 1.15em; vertical-align: -0.18em; background: #2a2533; border-radius: 3px; cursor: pointer; padding: 0 .25em; box-sizing: border-box; position: relative; }
 .px-w { }
 .px-new { background: #ffe58a; border-radius: 3px; }
 .px-side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -687,5 +687,7 @@ button.shield.on { filter: none; opacity: 1; }
 .px-g.px-zero { color: #9a94a8; }
 @media (max-width: 860px) { .px-main { grid-template-columns: 1fr; } .px-side { position: static; order: -1; } }
 .px-input { text-transform: none; text-align: left; letter-spacing: 0; }
-.px-h { line-height: 1.15em; text-align: center; overflow: hidden; white-space: nowrap; }
+.px-h { line-height: 1.15em; text-align: center; white-space: nowrap; }
 .px-near i { font-size: .8em; vertical-align: top; }
+
+.px-h.px-show::after { content: attr(data-len); position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 700; font-style: normal; font-size: .8em; background: #2a2533; border-radius: 3px; }
