@@ -162,7 +162,14 @@ async function load() {
   if (trials.some(t => t.status !== 'draft' && TYPES[t.type] && TYPES[t.type].needsDict) && !window.SPEED_DICT.set) {
     try { await window.SPEED_DICT.load(); } catch (e) { showErr(e); }
   }
-  state = { players, trials, subs, chars, votes, library, usage };
+  // Parties en cours des épreuves par tribus
+  const stIds = trials.filter(t => t.status !== 'draft' && TYPES[t.type] && TYPES[t.type].team).map(t => t.id);
+  const st = {};
+  if (stIds.length) {
+    const [tms, mbs, dns] = await Promise.all(['speed_st_team', 'speed_st_member', 'speed_st_done'].map(tb => sb.from(tb).select('*').in('trial_id', stIds).then(r => r.error ? [] : r.data)));
+    for (const id of stIds) st[id] = { teams: tms.filter(x => x.trial_id === id), members: mbs.filter(x => x.trial_id === id), done: dns.filter(x => x.trial_id === id) };
+  }
+  state = { players, trials, subs, chars, votes, library, usage, st };
   // Classements publiés avant l'ajout du score et des erreurs : on les complète une fois.
   const old = trials.filter(t => t.status === 'published' && Array.isArray(t.results) && t.results.some(r => r.submitted && !('detail' in r)));
   if (old.length && !load.upgrading) {
@@ -198,6 +205,7 @@ async function load() {
 // Avec des équipes : un classement par équipe (place et nombre comptés dans l'équipe).
 function ranking(t) {
   const type = TYPES[t.type];
+  if (type && type.team) return teamRanking(t);
   const rows = (t.participants || []).map(pid => {
     const p = state.players.find(x => x.id === pid) || { id: pid, name: '(supprimé)', character: '', status: 'eliminated', photo_v: 0 };
     const s = state.subs.find(x => x.trial_id === t.id && x.player_id === pid);
@@ -208,6 +216,28 @@ function ranking(t) {
   const count = {}, n = {};
   rows.forEach(r => { n[r.team] = (n[r.team] || 0) + 1; });
   rows.forEach(r => { count[r.team] = (count[r.team] || 0) + 1; r.rank = r.submitted ? count[r.team] : null; r.of = n[r.team]; });
+  return rows;
+}
+
+// Épreuve par tribus (Le Stratège) : coffre ouvert d'abord (meilleur temps, bonus déduit), sinon le plus d'indices
+function teamRanking(t) {
+  const st = (state.st || {})[t.id] || { teams: [], members: [], done: [] };
+  const bonus = (Number((t.config || {}).bonus_s) || 0) * 1000;
+  const teams = st.teams.map(tm => {
+    const clues = st.done.filter(d => d.team === tm.team).length;
+    const ms = tm.opened_at ? Math.max(0, ts(tm.opened_at) - ts(tm.course_start) - (tm.bonus ? bonus : 0)) : null;
+    return { ...tm, clues, ms };
+  }).sort((a, b) => (a.ms == null) - (b.ms == null) || (a.ms ?? 0) - (b.ms ?? 0) || b.clues - a.clues);
+  const rows = [];
+  teams.forEach((tm, k) => {
+    const rank = k === 0 || teams[k - 1].ms !== tm.ms || teams[k - 1].clues !== tm.clues ? k + 1 : rows[rows.length - 1].rank;
+    for (const m of st.members.filter(x => x.team === tm.team)) {
+      const p = state.players.find(x => x.id === m.player_id) || { id: m.player_id, name: '(supprimé)', character: '', status: 'eliminated', photo_v: 0 };
+      rows.push({ player: p, team: tm.team || null, submitted: true, answer: null, rank, of: teams.length,
+        score: tm.ms != null ? 1e9 - tm.ms : tm.clues, timeMs: tm.ms,
+        detail: tm.ms != null ? `Coffre ouvert en ${formatTime(tm.ms)}${tm.bonus ? ' (bonus déduit)' : ''}` : `${tm.clues} indice${tm.clues > 1 ? 's' : ''}`, mistakes: null });
+    }
+  });
   return rows;
 }
 
@@ -373,6 +403,7 @@ const publicRows = rank => rank.map(r => ({ rank: r.rank, of: r.of, team: r.team
 
 function answerText(t, answer) {
   const type = TYPES[t.type];
+  if (answer == null) return '—';
   if (type && type.formatAnswer) return type.formatAnswer(t.config, answer);
   return typeof answer === 'string' ? answer : JSON.stringify(answer);
 }
@@ -707,6 +738,7 @@ function renderTypeFields(values) {
     const id = 'f-' + f.key;
     const val = v[f.key] !== undefined ? v[f.key] : f.value;
     if (f.kind === 'check') return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, 'data-key': f.key, 'data-kind': f.kind, checked: !!val }), f.label);
+    if (f.kind === 'hidden') return h('input', { type: 'hidden', id, 'data-key': f.key, 'data-kind': f.kind, value: typeof val === 'string' ? val : (val ? JSON.stringify(val) : '') });
     const input = f.kind === 'text' ? h('input', { type: 'text', id, 'data-key': f.key, 'data-kind': f.kind, value: val || '' })
       : f.kind === 'select' ? h('select', { id, 'data-key': f.key, 'data-kind': f.kind }, f.options.map(([o, l]) => h('option', { value: o, selected: o === val }, l)))
       : h('textarea', { id, 'data-key': f.key, 'data-kind': f.kind, rows: f.kind === 'lines' ? '10' : '3' }, Array.isArray(val) ? val.join('\n') : (val || ''));

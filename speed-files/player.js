@@ -217,7 +217,8 @@ function trialScreen(s, F) {
         err.textContent = '';
         try { await must(sb.rpc('speed_submit', { p_code: code, p_trial: t.id, p_answer: answer })); store.del('localStorage', memoKey); await refresh(); }
         catch (e) { err.textContent = e.message; throw e; }
-      }, memo, { startedAt: ts(t.my_start) - offset, guess: words => must(sb.rpc('speed_pedantix', { p_code: code, p_trial: t.id, p_words: words })) });
+      }, memo, { startedAt: ts(t.my_start) - offset, guess: words => must(sb.rpc('speed_pedantix', { p_code: code, p_trial: t.id, p_words: words })),
+        rpc: (fn, args) => must(sb.rpc(fn, { p_code: code, p_trial: t.id, ...args })) });
       if (!type) err.textContent = 'Type d’épreuve inconnu. Recharge la page.';
       else if (type.needsDict && !window.SPEED_DICT.set) {
         body.append(h('p', { class: 'muted', style: 'text-align:center' }, 'Chargement du dictionnaire…'));
@@ -249,7 +250,7 @@ function trialIntro(t, video) {
   if (needsDict) window.SPEED_DICT.load().catch(() => {});  // préchargé pendant la lecture des règles
   const err = h('p', { class: 'error' });
   const btn = h('button', { class: 'accent start-btn', onclick: async () => {
-    if (!confirm('Prêt(e) ? Le chrono démarre dès maintenant.')) return;
+    if (!(type && type.team) && !confirm('Prêt(e) ? Le chrono démarre dès maintenant.')) return;
     btn.disabled = true; err.textContent = '';
     try {
       if (needsDict) { btn.textContent = 'Chargement…'; await window.SPEED_DICT.load(); }
@@ -261,7 +262,7 @@ function trialIntro(t, video) {
     h('h2', { class: 'panel-title' }, t.title),
     video ? videoEmbed(video) : null,
     c.rules ? h('p', { class: 'intro-rules' }, c.rules) : null,
-    h('p', { class: 'muted small', style: 'text-align:center' }, c.minutes ? `Tu as ${c.minutes} minutes à partir de ton clic. Le meilleur score gagne.` : 'Le chrono démarre quand tu cliques. En cas d’égalité, le plus rapide gagne.'),
+    h('p', { class: 'muted small', style: 'text-align:center' }, type && type.team ? 'Tu vas rejoindre le camp de base de ta tribu.' : c.minutes ? `Tu as ${c.minutes} minutes à partir de ton clic. Le meilleur score gagne.` : 'Le chrono démarre quand tu cliques. En cas d’égalité, le plus rapide gagne.'),
     h('div', { style: 'text-align:center' }, btn), err);
 }
 

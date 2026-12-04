@@ -30,7 +30,7 @@ function testTrial(t) {
     const start = Date.now();
     const body = h('div', {});
     panel.replaceChildren(h('h2', { class: 'panel-title' }, t.title), body);
-    type.render(body, cfg, async answer => done(answer, Date.now() - start), null, { startedAt: start, guess: words => t.type === 'pedantix' ? must(sb.rpc('speed_pedantix_test', { p_trial: t.id, p_words: words })) : Promise.resolve(type.localGuess ? type.localGuess(t.config || {}, words) : {}) });
+    type.render(body, cfg, async answer => done(answer, Date.now() - start), null, { test: true, full: t.config || {}, startedAt: start, guess: words => t.type === 'pedantix' ? must(sb.rpc('speed_pedantix_test', { p_trial: t.id, p_words: words })) : Promise.resolve(type.localGuess ? type.localGuess(t.config || {}, words) : {}) });
   };
   // 3. Résultat calculé sur place
   const done = (answer, ms) => {

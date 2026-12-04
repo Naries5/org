@@ -253,6 +253,7 @@ function flowTrial() {
   // Avant le lancement : carte vidéo de l'épreuve prévue (une fois lancée, le bouton est sur la carte de l'épreuve)
   const vt = live ? null : (pt && pt.status === 'draft' ? pt : null) || drafts[0];
   if (vt) out.push(videoCard(vt));
+  if (current && TYPES[current.type] && TYPES[current.type].team && current.status === 'live') out.push(stCard(current));
   if (current) out.push(trialCard(current, { live: true }));
   // Choix manuel d'une épreuve seulement si aucune n'est prévue pour ce tour dans le Programme
   if (!live && drafts.length && !(pt && pt.status === 'draft') && !current) {
@@ -285,6 +286,35 @@ function videoCard(t) {
     h('p', { class: 'note' }, !url ? 'Pas de vidéo pour cette épreuve. Ajoute un lien dans Épreuves → Modifier.'
       : videoShown(t) ? 'Les joueurs voient la vidéo (avant et après le lancement, jusqu’à ce qu’ils débutent l’épreuve).' : 'Les joueurs ne voient pas encore la vidéo.'),
     url ? h('div', { class: 'actions' }, videoButton(t)) : null);
+}
+
+// Le Stratège en direct : où en est chaque tribu
+const ST_PHASE = { camp: 'Camp de base', repartition: 'Répartition des postes', course: 'Course', open: 'Coffre ouvert', time: 'Temps écoulé' };
+function stCard(t) {
+  const st = (state.st || {})[t.id] || { teams: [], members: [], done: [] };
+  const S = (window.SPEED_STRATEGE || {}).STATIONS || [];
+  const name = id => (state.players.find(p => p.id === id) || {}).name || '?';
+  if (!st.teams.length) return h('section', { class: 'card' }, h('div', { class: 'card-title' }, 'Le Stratège'),
+    h('p', { class: 'muted' }, 'Les tribus apparaissent dès que les joueurs ouvrent l’épreuve (« Débuter l’épreuve »).'));
+  return h('section', { class: 'card' }, h('div', { class: 'card-title' }, 'Le Stratège · les tribus'),
+    h('div', { class: 'st-admin-teams' }, st.teams.map(tm => {
+      const mem = st.members.filter(m => m.team === tm.team), done = st.done.filter(d => d.team === tm.team);
+      const course = tm.course_start ? Math.max(0, Date.now() - ts(tm.course_start)) : 0;
+      return h('div', { class: 'st-admin-team' },
+        h('div', { class: 'row', style: 'justify-content:space-between' }, teamBadge(tm.team || null, allTeams()) || h('strong', {}, 'Tribu'), h('span', { class: 'pill' + (tm.phase === 'open' ? ' ok' : tm.phase === 'course' ? ' live' : '') }, ST_PHASE[tm.phase] || tm.phase)),
+        h('p', { class: 'small' }, `Indices : ${done.length} / 5 · Essais au coffre : ${tm.attempts}` + (tm.bonus ? ' · bonus aléatoire' : '') +
+          (tm.phase === 'course' && course ? ` · ${formatLeft(course)} de course` : '') + (tm.opened_at ? ` · ouvert en ${formatTime(ts(tm.opened_at) - ts(tm.course_start))}` : '')),
+        h('table', { class: 'small' }, h('tbody', {}, mem.map(m => {
+          const d = done.find(x => x.station === m.station);
+          const st0 = S.find(x => x.key === m.station);
+          return h('tr', {}, h('td', {}, name(m.player_id)),
+            h('td', {}, tm.phase === 'camp' ? (m.ready ? '✓ prêt' : 'pas prêt') : tm.phase === 'repartition' ? (m.pick === 'random' ? '🎲 aléatoire' : m.pick ? (S.find(x => x.key === m.pick) || {}).name : '—') : st0 ? `${st0.icon} ${st0.name}` : 'renfort'),
+            h('td', { class: 'r' }, d ? '✓ fini' + (d.player_id !== m.player_id ? ' (par ' + name(d.player_id) + ')' : '') : ''));
+        }))),
+        ['camp', 'repartition'].includes(tm.phase) ? h('div', { class: 'actions' }, h('button', { class: 'small', onclick: () => act(() => must(sb.rpc('speed_st_force', { p_trial: t.id, p_team: tm.team })),
+          tm.phase === 'camp' ? 'Lancer la répartition sans attendre que tout le monde soit prêt ?' : 'Terminer la répartition maintenant (les autres seront placés au hasard) ?') },
+          tm.phase === 'camp' ? 'Passer à la répartition' : 'Terminer la répartition')) : null);
+    })));
 }
 
 function flowImmunity() {
