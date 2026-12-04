@@ -191,3 +191,20 @@ function ts(iso) {
   if (!iso) return NaN;
   return Date.parse(String(iso).replace(/(\.\d{3})\d+/, '$1').replace(' ', 'T'));
 }
+
+// Mise à jour du site : les pages ouvertes se rechargent d'elles-mêmes quand une nouvelle version est en ligne.
+// (sauf pendant qu'un joueur écrit son bulletin ; côté admin, un bouton « Recharger » apparaît)
+const SPEED_VERSION = '15';
+setInterval(async () => {
+  try {
+    const v = (await (await fetch('/speed-files/version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
+    if (!v || v === SPEED_VERSION) return;
+    if (document.body.classList.contains('admin')) {
+      // Admin : pas de rechargement forcé (un formulaire peut être en cours), juste un bandeau
+      if (!document.getElementById('new-version')) document.body.append(h('button', { id: 'new-version', class: 'accent', onclick: () => location.reload() }, 'Nouvelle version du site — Recharger'));
+      return;
+    }
+    if (document.querySelector('canvas')) return;
+    location.reload();
+  } catch {}
+}, 60000);

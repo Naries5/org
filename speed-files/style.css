@@ -627,3 +627,4 @@ button.shield.on { filter: none; opacity: 1; }
 .mistakes .m-ko { color: #c0392b; }
 .mistakes .m-ok { color: #1e8449; font-weight: 600; }
 @media (max-width: 600px) { .mistakes li { grid-template-columns: 1fr; gap: 2px; } }
+#new-version { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 50; }
