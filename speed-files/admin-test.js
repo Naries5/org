@@ -75,8 +75,8 @@ function videoEmbedAdmin(url) {
 const VOCAB_SIZE = 60000, VOCAB_DIM = 128;
 async function vocabStatus() {
   const el = $('#vocab-status'); if (!el) return;
-  const { count, error } = await sb.from('speed_vectors').select('word', { count: 'exact', head: true });
-  if (error) { el.textContent = 'Lance d’abord update-50-speed-pedantix-proximite.sql.'; $('#vocab-install').disabled = true; return; }
+  const { data: count, error } = await sb.rpc('speed_vocab_count');
+  if (error) { el.textContent = 'Lance d’abord update-50 puis update-51 (fichiers SQL) dans Supabase.'; $('#vocab-install').disabled = true; return; }
   el.textContent = count >= VOCAB_SIZE ? `Installé (${count.toLocaleString('fr-FR')} mots) ✓` : `${(count || 0).toLocaleString('fr-FR')} / ${VOCAB_SIZE.toLocaleString('fr-FR')} mots installés`;
   $('#vocab-install').textContent = count >= VOCAB_SIZE ? 'Réinstaller' : 'Installer le vocabulaire';
   $('#vocab-install').disabled = false;

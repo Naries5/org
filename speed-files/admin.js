@@ -184,8 +184,8 @@ async function load() {
   }
   // Vocabulaire des mots proches (Pédantix) : vérifié une fois
   if (load.vocab == null && trials.some(t => t.type === 'pedantix')) {
-    const { count, error } = await sb.from('speed_vectors').select('word', { count: 'exact', head: true });
-    load.vocab = error ? -1 : (count || 0);
+    const { data, error } = await sb.rpc('speed_vocab_count');
+    load.vocab = error ? -1 : (data || 0);
   }
   state.vocab = load.vocab;
   render();
@@ -389,7 +389,7 @@ function trialCard(t) {
     h('p', { class: 'tag' }, type ? type.label : t.type, (() => { const tr = (ev().tours || []).find(x => x.trial_id === t.id); return tr ? ` · prévue au tour ${tr.n} (${tr.label})` : ' · pas encore prévue dans le Programme'; })()),
     type && type.adminSummary ? type.adminSummary(t.config || {}) : null,
     t.type === 'pedantix' && state.vocab != null && state.vocab < 60000 ? h('p', { class: 'error' }, state.vocab < 0
-      ? 'Mots proches désactivés : lance update-50-speed-pedantix-proximite.sql dans Supabase.'
+      ? 'Mots proches désactivés : lance update-50 puis update-51 (fichiers SQL) dans Supabase.'
       : `Mots proches désactivés : vocabulaire non installé (${state.vocab} / 60 000). Va dans Réglages → « Installer le vocabulaire ».`) : null,
     rank ? rankingTable(rank, t) : null,
     h('div', { class: 'actions' }, buttons),
