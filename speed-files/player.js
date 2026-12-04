@@ -171,8 +171,8 @@ function screenOf(s) {
     };
     case 'immunity': return {
       key: 'imm:' + (s.immune_list || []).map(p => p.id + p.character_v).join(','),
-      screen: 'immunity', title: `${F} - Immunités`, sub: s.me.immune ? 'Tu es immunisé(e) pour ce conseil !' : 'Ces joueurs ne peuvent pas être éliminés à ce conseil.',
-      build: () => tilesOrEmpty(s.immune_list, 'Personne n’est immunisé à ce conseil.'),
+      screen: 'immunity', title: `${F} - Immunités`, sub: s.me.immune ? 'Tu es immunisé(e) pour ce conseil !' : (s.immune_list || []).length ? 'Ces joueurs ne peuvent pas être éliminés à ce conseil.' : '',
+      build: () => tilesOrEmpty(s.immune_list, 'Les immunités vont être annoncées…'),
     };
     case 'talk': return {
       key: 'talk:' + s.ends_at,
