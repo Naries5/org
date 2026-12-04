@@ -21,7 +21,8 @@ function testTrial(t) {
   const cfg = t.public_config || (type ? type.publicConfig(t.config || {}) : {});
   const panel = h('section', { class: 'panel test-panel' });
   stage.replaceChildren(h('div', { class: 'test-banner' }, h('span', {}, `Test · ${t.title} — rien n’est enregistré, les joueurs ne voient rien.`),
-    h('button', { class: 'link', onclick: () => stage.replaceChildren() }, 'Fermer')), panel);
+    h('button', { class: 'link', onclick: () => stage.replaceChildren() }, 'Fermer')),
+    t.type === 'pedantix' && state.vocab != null && state.vocab < 60000 ? h('p', { class: 'error' }, 'Les mots proches ne s’afficheront pas : vocabulaire non installé (Réglages → « Installer le vocabulaire »).') : '', panel);
   stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
   if (!type) return panel.append(h('p', { class: 'error' }, 'Type d’épreuve inconnu.'));
 
@@ -97,7 +98,7 @@ $('#vocab-install') && $('#vocab-install').addEventListener('click', async () =>
       await must(sb.from('speed_vectors').upsert(rows, { onConflict: 'word' }));
       el.textContent = `Envoi… ${Math.min(i + STEP, words.length).toLocaleString('fr-FR')} / ${words.length.toLocaleString('fr-FR')}`;
     }
-    flash('Vocabulaire installé ✓');
+    flash('Vocabulaire installé ✓'); load.vocab = null;
   } catch (e) { showErr(e); }
   await vocabStatus();
 });

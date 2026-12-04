@@ -168,6 +168,26 @@ async function load() {
     finally { load.upgrading = false; }
     return load();
   }
+  // Épreuves enregistrées avec une ancienne version (sans les formes des mots, ex. Pédantix) : on les recalcule une fois.
+  const stale = trials.filter(t => (t.status === 'draft' || t.status === 'live') && TYPES[t.type] && TYPES[t.type].needsUpgrade && TYPES[t.type].needsUpgrade(t.config || {}));
+  if (stale.length && !load.upgrading) {
+    load.upgrading = true;
+    try {
+      for (const t of stale) {
+        const config = { ...(t.config || {}) };
+        await TYPES[t.type].prepare(config);
+        await must(sb.from('speed_trials').update({ config }).eq('id', t.id));
+      }
+    } catch (e) { showErr(e); }
+    finally { load.upgrading = false; }
+    return load();
+  }
+  // Vocabulaire des mots proches (Pédantix) : vérifié une fois
+  if (load.vocab == null && trials.some(t => t.type === 'pedantix')) {
+    const { count, error } = await sb.from('speed_vectors').select('word', { count: 'exact', head: true });
+    load.vocab = error ? -1 : (count || 0);
+  }
+  state.vocab = load.vocab;
   render();
 }
 
@@ -368,6 +388,9 @@ function trialCard(t) {
     ),
     h('p', { class: 'tag' }, type ? type.label : t.type, (() => { const tr = (ev().tours || []).find(x => x.trial_id === t.id); return tr ? ` · prévue au tour ${tr.n} (${tr.label})` : ' · pas encore prévue dans le Programme'; })()),
     type && type.adminSummary ? type.adminSummary(t.config || {}) : null,
+    t.type === 'pedantix' && state.vocab != null && state.vocab < 60000 ? h('p', { class: 'error' }, state.vocab < 0
+      ? 'Mots proches désactivés : lance update-50-speed-pedantix-proximite.sql dans Supabase.'
+      : `Mots proches désactivés : vocabulaire non installé (${state.vocab} / 60 000). Va dans Réglages → « Installer le vocabulaire ».`) : null,
     rank ? rankingTable(rank, t) : null,
     h('div', { class: 'actions' }, buttons),
   );

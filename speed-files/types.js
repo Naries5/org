@@ -447,6 +447,7 @@
         { key: 'minutes', label: 'Durée (à partir du clic sur « Débuter l’épreuve »)', kind: 'select', options: [['15', '15 minutes'], ['10', '10 minutes'], ['20', '20 minutes'], ['30', '30 minutes'], ['0', 'Pas de limite']] },
         { key: 'small', label: 'Révéler d’office les petits mots (le, la, de, et…)', kind: 'check' },
       ],
+      needsUpgrade: c => !!c.text && !c.forms,
       async prepare(c) {
         c.tokens = pxTokens(c.text, !!c.small);
         c.title_tokens = pxTokens(c.answer, false);
