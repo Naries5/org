@@ -99,14 +99,15 @@ function buildView() {
   app.replaceChildren(
     view.hero,
     h('main', { class: 'stage' }, view.notice, view.body),
-    h('footer', { class: 'stage-foot' }, view.roster, h('a', { href: '/' }, 'ORG-Central')),
+    h('footer', { class: 'stage-foot' }, view.roster),
   );
 }
 
 function render(s) {
   if (!view) buildView();
+  // L'écart d'horloge n'est recalculé que quand un nouvel état arrive du serveur (pas à chaque redessin).
+  if (s !== last) { const o = ts(s.now) - Date.now(); if (Number.isFinite(o)) offset = o; }
   last = s;
-  offset = Date.parse(s.now) - Date.now();
   const scr = screenOf(s);
   document.title = scr.title.replace(' - ', ' · ') + ' · Speed';
   // Titre façon Danganronpa : « F16 » dans un bloc rose, puis le nom de l'étape.
@@ -121,11 +122,11 @@ function render(s) {
   view.notice.textContent = out ? 'Tu as été éliminé(e). Tu peux continuer à suivre la speed.' : '';
   if (scr.key !== screenKey) {
     screenKey = scr.key;
+    shufShown = null;
     view.body.replaceChildren(...[].concat(scr.build()).filter(Boolean));
   }
   renderMe(s);
   renderRoster(s);
-  tick();
 }
 
 // Petit rappel en haut à gauche : personnage, équipe, immunité, votes en plus.
@@ -167,7 +168,7 @@ function screenOf(s) {
       build: () => tilesOrEmpty((s.roster || []).filter(p => p.status === 'alive'), ''),
     };
     case 'pregame': return {
-      key: `pre:${s.starts_at}:${s.starts_at && Date.parse(s.starts_at) <= Date.now() + offset}:${s.me.character}:${s.me.character_v}:${s.me.photo_v}`,
+      key: `pre:${s.starts_at}:${s.starts_at && ts(s.starts_at) <= Date.now() + offset}:${s.me.character}:${s.me.character_v}:${s.me.photo_v}`,
       screen: 'pregame', title: s.title, sub: 'La speed n’a pas encore commencé.', build: () => pregameScreen(s),
     };
     case 'immunity': return {
@@ -178,7 +179,7 @@ function screenOf(s) {
     case 'talk': return {
       key: 'talk:' + s.ends_at,
       screen: 'talk', title: `${F} - Temps de parole`, sub: 'Rendez-vous sur Discord pour discuter avant le conseil !',
-      build: () => h('div', { class: 'big-timer huge', 'data-ends': s.ends_at || '' }, s.ends_at ? formatLeft(Date.parse(s.ends_at) - (Date.now() + offset)) : '—'),
+      build: () => h('div', { class: 'big-timer huge', 'data-ends': s.ends_at || '' }, s.ends_at ? formatLeft(ts(s.ends_at) - (Date.now() + offset)) : '—'),
     };
     case 'vote': return voteScreen(s, F);
     case 'reveal': return revealScreen(s, F);
@@ -188,7 +189,7 @@ function screenOf(s) {
 }
 
 function pregameScreen(s) {
-  const showCd = s.starts_at && Date.parse(s.starts_at) > Date.now() + offset;
+  const showCd = s.starts_at && ts(s.starts_at) > Date.now() + offset;
   const passed = s.starts_at && !showCd;
   return [
     showCd ? h('div', { class: 'cd-big', 'data-starts': s.starts_at })
@@ -259,6 +260,7 @@ function tilesOrEmpty(list, empty) {
 
 function voteScreen(s, F) {
   const v = s.vote;
+  if (v && v.out_of_council) return { key: `vote:${s.round}:hors`, screen: 'vote', title: `${F} - Conseil`, sub: 'Ton équipe n’est pas au conseil ce tour-ci.', build: () => [] };
   const out = s.me.status === 'eliminated' || !v;
   const key = `vote:${s.round}:${out}:${v ? v.voted + ':' + v.candidates.map(p => p.id).join(',') : ''}`;
   if (out) return { key, screen: 'vote', title: `${F} - Conseil`, sub: 'Le conseil est en train de voter…', build: () => [] };
@@ -317,36 +319,65 @@ function castScreen(s, F) {
     ] };
 }
 
-// Mélange des équipes : le tirage se déroule joueur par joueur, au même rythme pour tout le monde.
-const SHUFFLE_DELAY = 1500, SHUFFLE_STEP = 1700;
-function shuffleCount(s) {
-  const sh = s.shuffle;
-  if (!sh || !sh.at) return 0;
-  const k = Math.floor((Date.now() + offset - Date.parse(sh.at) - SHUFFLE_DELAY) / SHUFFLE_STEP) + 1;
-  return Math.max(0, Math.min(sh.order.length, k));
+// Mélange des équipes : tirage au sort animé joueur par joueur, au même rythme pour tout le monde.
+// Pour chaque joueur : les visages défilent (roulette), puis s'arrêtent sur le joueur tiré, qui rejoint son équipe.
+const SHUFFLE_DELAY = 1200, SHUFFLE_STEP = 3000, SHUFFLE_ROLL = 1800;
+function shuffleClock(s) {
+  const sh = s.shuffle || {};
+  const n = (sh.order || []).length;
+  const t = Date.now() + offset - ts(sh.at) - SHUFFLE_DELAY;
+  if (!sh.at || !(t >= 0)) return { n, idx: 0, rolling: false, placed: 0, started: false, t: 0 };
+  const idx = Math.floor(t / SHUFFLE_STEP), within = t % SHUFFLE_STEP;
+  if (idx >= n) return { n, idx: n, rolling: false, placed: n, started: true, t };
+  const rolling = within < SHUFFLE_ROLL;
+  return { n, idx, rolling, placed: idx + (rolling ? 0 : 1), started: true, t, within };
 }
 function shuffleScreen(s, F) {
   const sh = s.shuffle || { order: [], teams: [] };
-  const k = shuffleCount(s);
-  const done = k >= sh.order.length && sh.order.length > 0;
-  const title = 'Mélange des équipes';
-  return { key: `shuf:${sh.at}:${k}`, screen: 'shuffle', title: `${F} - ${title}`,
-    sub: done ? 'Les équipes sont formées !' : k ? `Tirage : ${k} / ${sh.order.length}` : 'Le tirage au sort va commencer…',
+  const c = shuffleClock(s);
+  const done = c.n > 0 && c.placed >= c.n;
+  return { key: `shuf:${sh.at}:${c.placed}`, screen: 'shuffle', title: `${F} - Mélange des équipes`,
+    sub: done ? 'Les équipes sont formées !' : c.started ? `Tirage ${Math.min(c.idx + 1, c.n)} / ${c.n}` : 'Le tirage au sort va commencer…',
     build: () => {
-      const placed = sh.order.slice(0, k);
-      const cur = !done && placed[placed.length - 1];
+      const placed = sh.order.slice(0, c.placed);
       const teams = [...sh.teams].sort((a, b) => a.localeCompare(b, 'fr'));
+      view.shufCenter = done ? null : h('div', { class: 'shuffle-now' });
       return [
-        cur ? h('div', { class: 'shuffle-now' }, h('div', { class: 'pop' }, tile(cur, { big: true })), h('div', { class: 'arrow pop' }, 'rejoint ', teamBadge(cur.team, sh.teams))) : null,
+        view.shufCenter,
         h('div', { class: 'teams-cols' }, teams.map(tn => {
           const members = placed.filter(p => p.team === tn);
           return h('section', { class: 'team-col' },
             h('h3', {}, teamBadge(tn, sh.teams), h('span', { class: 'muted small' }, String(members.length))),
-            h('div', { class: 'tiles' }, members.map(p => h('div', { class: p === cur ? 'pop' : '' }, tile(p)))));
+            h('div', { class: 'tiles' }, members.map((p, i) => h('div', { class: p === placed[placed.length - 1] && !done ? 'pop' : '' }, tile(p)))));
         })),
       ];
     } };
 }
+// Partie animée (centre de l'écran), mise à jour 10 fois par seconde.
+let shufShown = null;
+function animShuffle() {
+  if (!last || last.phase !== 'shuffle' || !view || !view.shufCenter) return;
+  const sh = last.shuffle || { order: [] };
+  const c = shuffleClock(last);
+  if (!c.started || c.idx >= c.n) { if (shufShown !== 'wait') { shufShown = 'wait'; view.shufCenter.replaceChildren(h('div', { class: 'roll-card' }, h('div', { class: 'portrait big-q' }, h('span', {}, '?')))); } return; }
+  if (c.rolling) {
+    // Visages qui défilent, de plus en plus lentement
+    const pool = sh.order.slice(c.idx);
+    const speed = 70 + Math.pow(c.within / SHUFFLE_ROLL, 2) * 260;
+    const p = pool[Math.floor(c.within / speed) % pool.length];
+    const key = 'r' + c.idx + p.id;
+    if (shufShown === key) return;
+    shufShown = key;
+    view.shufCenter.replaceChildren(h('div', { class: 'roll-card rolling' }, tile(p, { big: true })), h('div', { class: 'arrow' }, 'Tirage au sort…'));
+  } else {
+    const p = sh.order[c.idx];
+    const key = 'w' + c.idx;
+    if (shufShown === key) return;
+    shufShown = key;
+    view.shufCenter.replaceChildren(h('div', { class: 'roll-card picked' }, tile(p, { big: true })), h('div', { class: 'arrow pop' }, 'rejoint ', teamBadge(p.team, sh.teams)));
+  }
+}
+setInterval(animShuffle, 100);
 
 function resultScreen(s) {
   const list = s.eliminated_now || [];
@@ -428,10 +459,11 @@ function formatDate(iso) {
 }
 function tick() {
   const now = Date.now() + offset;
-  if (last && last.phase === 'shuffle' && view && screenKey && !screenKey.endsWith(':' + shuffleCount(last))) render(last);
-  document.querySelectorAll('.big-timer[data-ends]').forEach(el => { if (el.dataset.ends) el.textContent = formatLeft(Date.parse(el.dataset.ends) - now); });
+  // Mélange : redessine quand un joueur de plus est placé (seulement si l'écran affiché est bien le mélange).
+  if (last && view && screenKey && screenKey.startsWith('shuf:') && !screenKey.endsWith(':' + shuffleClock(last).placed)) { shufShown = null; render(last); return; }
+  document.querySelectorAll('.big-timer[data-ends]').forEach(el => { if (el.dataset.ends) el.textContent = formatLeft(ts(el.dataset.ends) - now); });
   document.querySelectorAll('.cd-big[data-starts]').forEach(el => {
-    const left = Math.max(0, Math.floor((Date.parse(el.dataset.starts) - now) / 1000));
+    const left = Math.max(0, Math.floor((ts(el.dataset.starts) - now) / 1000));
     if (left === 0) { el.removeAttribute('data-starts'); screenKey = null; if (last) render(last); return; }
     const parts = [[Math.floor(left / 86400), 'jours'], [Math.floor(left / 3600) % 24, 'heures'], [Math.floor(left / 60) % 60, 'minutes'], [left % 60, 'secondes']];
     el.replaceChildren(...parts.map(([n, u]) => h('div', { class: 'cd-unit' }, h('b', {}, String(n).padStart(2, '0')), h('span', {}, u))));

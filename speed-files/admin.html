@@ -10,20 +10,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=11">
+  <link rel="stylesheet" href="/speed-files/style.css?v=12">
 </head>
-<body>
+<body class="admin">
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
     <div class="hero-inner">
       <div>
-        <div class="kicker">ORG-Central · Speeds · Admin</div>
+        <div class="kicker">Admin de la speed</div>
         <h1 id="hero-title">Speeds</h1>
       </div>
       <div class="hero-actions" id="hero-actions" hidden>
         <select id="event-select" aria-label="Speed affichée" style="width:auto;font-weight:600"></select>
         <button class="small" id="event-new">Nouvelle speed</button>
         <a href="/speed" target="_blank" class="btn small">Page joueurs ↗</a>
-        <a href="/" class="btn small">ORG-Central</a>
       </div>
     </div>
   </header>
@@ -154,6 +153,12 @@
 
       <div class="tab" data-panel="direct" hidden>
         <div class="live-grid">
+          <aside class="live-left">
+            <section class="card">
+              <div class="card-title"><span>Joueurs</span><span id="online-count" style="text-transform:none;letter-spacing:0"></span></div>
+              <div id="side-players" class="side-players"></div>
+            </section>
+          </aside>
           <div class="live-main">
             <section class="card">
               <div class="tour-strip" id="tour-strip"></div>
@@ -169,7 +174,6 @@
                 <summary>Aller directement à une autre étape</summary>
                 <div class="steps-row" id="steps-row"></div>
               </details>
-              <span id="flow-round" hidden></span>
             </section>
             <div id="flow-panel"></div>
           </div>
@@ -178,11 +182,7 @@
               <div class="card-title"><span>Ce que voient les joueurs</span></div>
               <select id="preview-player" aria-label="Joueur pour l’aperçu"></select>
               <div class="preview-frame" id="preview-frame"><iframe id="preview" title="Aperçu de l’écran joueur" tabindex="-1"></iframe></div>
-              <p class="note">Aperçu en direct de l’écran du joueur choisi (lecture seule).</p>
-            </section>
-            <section class="card">
-              <div class="card-title"><span>Connectés</span><span id="online-count" style="text-transform:none;letter-spacing:0"></span></div>
-              <div id="online-list" class="online-list"></div>
+              <p class="note">Aperçu en direct de l’écran du joueur choisi.</p>
             </section>
           </aside>
         </div>
@@ -253,9 +253,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=11"></script>
-  <script src="/speed-files/types.js?v=11"></script>
-  <script src="/speed-files/admin.js?v=11"></script>
-  <script src="/speed-files/admin-flow.js?v=11"></script>
+  <script src="/speed-files/common.js?v=12"></script>
+  <script src="/speed-files/types.js?v=12"></script>
+  <script src="/speed-files/admin.js?v=12"></script>
+  <script src="/speed-files/admin-flow.js?v=12"></script>
 </body>
 </html>

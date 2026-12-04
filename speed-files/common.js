@@ -184,3 +184,10 @@ function tourSteps(tours, n) {
   else if (t && prev && prev.block !== t.block && t.block !== 'Merge') first.push('shuffle');
   return [...first, 'trial', 'immunity', 'talk', 'vote', 'reveal', 'result'];
 }
+
+// Heure envoyée par la base (« 2026-12-04T11:38:12.123456+00:00 ») -> millisecondes.
+// Coupe les microsecondes : certains navigateurs (Safari) refusent plus de 3 décimales.
+function ts(iso) {
+  if (!iso) return NaN;
+  return Date.parse(String(iso).replace(/(\.\d{3})\d+/, '$1').replace(' ', 'T'));
+}

@@ -202,6 +202,7 @@ function showTab(name) {
   document.querySelectorAll('.tabs [data-tab]').forEach(b => { b.classList.toggle('active', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('.tab[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
   store.set('localStorage', TAB_KEY, name);
+  if (name === 'programme' && typeof buildProgramme === 'function' && eventId) buildProgramme(); // liste des épreuves à jour
 }
 document.querySelectorAll('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 showTab(['joueurs', 'epreuves', 'programme', 'reglages', 'direct'].includes(store.get('localStorage', TAB_KEY)) ? store.get('localStorage', TAB_KEY) : 'joueurs');
@@ -302,7 +303,7 @@ function trialCard(t) {
       h('h3', {}, t.title),
       h('span', { class: `badge ${t.status}` }, STATUS[t.status] + (rank ? ` · ${answered}/${t.participants.length} réponses` : '')),
     ),
-    h('p', { class: 'tag' }, type ? type.label : t.type),
+    h('p', { class: 'tag' }, type ? type.label : t.type, (() => { const tr = (ev().tours || []).find(x => x.trial_id === t.id); return tr ? ` · prévue au tour ${tr.n} (${tr.label})` : ' · pas encore prévue dans le Programme'; })()),
     rank ? rankingTable(rank, t) : null,
     h('div', { class: 'actions' }, buttons),
   );
