@@ -194,7 +194,7 @@ function ts(iso) {
 
 // Mise à jour du site : les pages ouvertes se rechargent d'elles-mêmes quand une nouvelle version est en ligne.
 // (sauf pendant qu'un joueur écrit son bulletin ; côté admin, un bouton « Recharger » apparaît)
-const SPEED_VERSION = '29';
+const SPEED_VERSION = '30';
 setInterval(async () => {
   try {
     const v = (await (await fetch('/speed-files/version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();

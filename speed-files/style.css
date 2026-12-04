@@ -710,3 +710,13 @@ button.shield.on { filter: none; opacity: 1; }
 .lib-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 210px; gap: 14px; align-items: center; padding: 12px 6px; border-top: 1px solid var(--line); }
 .lib-row:first-child { border-top: 0; }
 @media (max-width: 900px) { .lib-row { grid-template-columns: 1fr; } }
+
+/* Admin : pages de préparation plus étroites et centrées (seul « En direct » prend toute la largeur) */
+.admin #lib-list, .admin #prog-list, .admin [data-panel=joueurs], .admin [data-panel=reglages] { max-width: 1040px; margin-left: auto; margin-right: auto; }
+.admin #lib-edit, .admin #prog-edit { max-width: 820px; margin-left: auto; margin-right: auto; }
+.admin #lib-edit .edit-head, .admin #prog-edit .edit-head { font-size: 24px; }
+.admin #lib-edit label, .admin #prog-edit label { font-size: 13px; }
+.admin #lib-edit input, .admin #lib-edit select, .admin #lib-edit textarea,
+.admin #prog-edit input, .admin #prog-edit select, .admin #prog-edit textarea { font-size: 15px; }
+.admin #lib-edit textarea { max-height: 320px; }
+.admin [data-panel=test] { max-width: 1240px; margin-left: auto; margin-right: auto; }
