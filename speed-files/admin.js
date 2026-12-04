@@ -204,6 +204,7 @@ function render() {
   $('#players-count').textContent = `Inscrits — ${state.players.length} / ${ev().size || 16}`;
   document.title = `F${f} · Admin speed`;
   renderTrials();
+  if (!$('[data-panel=tester]').hidden && typeof renderTestList === 'function') renderTestList();
   renderPlayers();
   if (window.renderFlow) renderFlow();
 }
@@ -215,9 +216,10 @@ function showTab(name) {
   document.querySelectorAll('.tab[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
   store.set('localStorage', TAB_KEY, name);
   if (name === 'programme' && typeof buildProgramme === 'function' && eventId) buildProgramme(); // liste des épreuves à jour
+  if (name === 'tester' && eventId && typeof renderTestList === 'function') renderTestList();
 }
 document.querySelectorAll('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-showTab(['joueurs', 'epreuves', 'programme', 'reglages', 'direct'].includes(store.get('localStorage', TAB_KEY)) ? store.get('localStorage', TAB_KEY) : 'joueurs');
+showTab(['joueurs', 'epreuves', 'programme', 'tester', 'reglages', 'direct'].includes(store.get('localStorage', TAB_KEY)) ? store.get('localStorage', TAB_KEY) : 'joueurs');
 
 const setStatus = (p, status) => () => must(sb.from('speed_players').update(status === 'eliminated' ? { status, immune: false, extra_votes: 0 } : { status }).eq('id', p.id));
 
@@ -292,9 +294,47 @@ $('#council-reset').addEventListener('click', () => {
     'Retirer toutes les immunités et tous les votes en plus ?');
 });
 
+// Épreuves rangées par tour : chaque tour a son épreuve (créée directement depuis le tour).
 function renderTrials() {
-  const list = [...state.trials].reverse();
-  $('#trials').replaceChildren(...(list.length ? list.map(trialCard) : [h('p', { class: 'muted', style: 'margin-bottom:14px' }, 'Aucune épreuve pour l’instant.')]));
+  const list = tours();
+  const linked = new Set(list.map(t => t.trial_id).filter(Boolean));
+  const out = [];
+  list.forEach(t => {
+    const head = h('div', { class: 'tour-head' }, h('span', { class: 'tour-f' }, t.label || `Tour ${t.n}`), h('span', {}, t.theme || ''), t.trial ? h('span', { class: 'muted small' }, t.trial) : null);
+    if (t.block === 'FTC') return out.push(head, h('p', { class: 'muted small', style: 'margin:0 0 14px' }, 'FTC sur Discord, pas d’épreuve.'));
+    const tr = t.trial_id && state.trials.find(x => x.id === t.trial_id);
+    out.push(head, tr ? trialCard(tr) : h('section', { class: 'card tour-empty' },
+      h('span', { class: 'muted' }, 'Pas encore d’épreuve.'),
+      h('button', { class: 'primary', onclick: () => newTrialFor(t) }, `+ Créer l’épreuve du ${t.label || 'tour ' + t.n}`)));
+  });
+  const orphans = state.trials.filter(x => !linked.has(x.id));
+  if (orphans.length) {
+    out.push(h('div', { class: 'tour-head' }, h('span', { class: 'tour-f' }, 'Hors programme'), h('span', {}, 'Épreuves rattachées à aucun tour')));
+    orphans.forEach(x => {
+      const sel = h('select', {}, h('option', { value: '' }, 'Rattacher au tour…'), list.filter(t => t.block !== 'FTC').map(t => h('option', { value: String(t.n) }, `${t.label} · ${t.theme || ''}`)));
+      sel.addEventListener('change', () => sel.value && act(() => setTourTrial(Number(sel.value), x.id)));
+      const card = trialCard(x); card.querySelector('.actions').append(sel); out.push(card);
+    });
+  }
+  $('#trials').replaceChildren(...out);
+}
+
+// Rattache une épreuve à un tour (et la retire des autres tours)
+async function setTourTrial(n, trialId) {
+  const rows = tours().map(t => ({ ...t, trial_id: t.trial_id === trialId ? null : (t.trial_id || null) }));
+  const row = rows.find(t => t.n === n); if (row) row.trial_id = trialId;
+  await must(sb.from('speed_events').update({ tours: rows }).eq('id', eventId));
+  await loadEvents();
+}
+
+function newTrialFor(t) {
+  resetTrialForm();
+  creatingForTour = t.n;
+  $('#t-title').value = t.theme || '';
+  $('#trial-form button[type=submit]').textContent = `Créer l’épreuve du ${t.label}`;
+  $('#trial-new summary').firstChild.textContent = `Nouvelle épreuve · ${t.label}${t.theme ? ' · ' + t.theme : ''}`;
+  $('#trial-new').open = true;
+  $('#trial-new').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function trialCard(t) {
@@ -308,6 +348,7 @@ function trialCard(t) {
   if (t.status === 'closed') buttons.push(h('button', { class: 'accent', onclick: () => act(run('publish', publicRows(rank))) }, 'Publier le classement'));
   if (t.status === 'published') buttons.push(h('button', { onclick: () => act(run('unpublish')) }, 'Masquer le classement'));
   if (t.status === 'draft') buttons.push(h('button', { onclick: () => editTrial(t) }, 'Modifier'));
+  buttons.push(h('button', { onclick: () => testTrial(t) }, '▶ Tester'));
   if (t.status === 'draft' || t.status === 'live') { const vb = videoButton(t); if (vb) buttons.push(vb); }
   if (t.status === 'closed' || t.status === 'published') {
     const winners = winnersOf(rank);
@@ -325,6 +366,7 @@ function trialCard(t) {
       h('span', { class: `badge ${t.status}` }, STATUS[t.status] + (rank ? ` · ${answered}/${t.participants.length} réponses` : '')),
     ),
     h('p', { class: 'tag' }, type ? type.label : t.type, (() => { const tr = (ev().tours || []).find(x => x.trial_id === t.id); return tr ? ` · prévue au tour ${tr.n} (${tr.label})` : ' · pas encore prévue dans le Programme'; })()),
+    type && type.adminSummary ? type.adminSummary(t.config || {}) : null,
     rank ? rankingTable(rank, t) : null,
     h('div', { class: 'actions' }, buttons),
   );
@@ -666,6 +708,7 @@ function fillTypes() {
   renderTypeFields();
 }
 let editingTrialId = null; // épreuve en brouillon en cours de modification
+let creatingForTour = null; // tour auquel rattacher l'épreuve en cours de création
 function renderTypeFields(values) {
   const type = TYPES[$('#t-type').value];
   const v = values || {};
@@ -679,9 +722,10 @@ function renderTypeFields(values) {
       : h('textarea', { id, 'data-key': f.key, 'data-kind': f.kind, rows: f.kind === 'lines' ? '10' : '3' }, Array.isArray(val) ? val.join('\n') : (val || ''));
     return h('div', {}, h('label', { for: id }, f.label), input);
   }));
+  if (type && type.adminForm) type.adminForm($('#t-fields'));
 }
 function resetTrialForm() {
-  editingTrialId = null;
+  editingTrialId = null; creatingForTour = null;
   $('#trial-form').reset();
   renderTypeFields();
   $('#trial-form button[type=submit]').textContent = 'Créer (brouillon)';
@@ -719,9 +763,12 @@ $('#trial-form').addEventListener('submit', async e => {
   // Les joueurs reçoivent la version publique + les règles et la vidéo
   const row = { title: $('#t-title').value.trim().slice(0, 120), type: key, config,
     public_config: { ...type.publicConfig(config), rules: config.rules || '', video: config.video || '' } };
-  const ok = await act(() => editingTrialId
-    ? must(sb.from('speed_trials').update(row).eq('id', editingTrialId))
-    : must(sb.from('speed_trials').insert({ event_id: eventId, ...row })));
+  const forTour = creatingForTour;
+  const ok = await act(async () => {
+    if (editingTrialId) return must(sb.from('speed_trials').update(row).eq('id', editingTrialId));
+    const created = await must(sb.from('speed_trials').insert({ event_id: eventId, ...row }).select().single());
+    if (forTour && created) await setTourTrial(forTour, created.id);
+  });
   if (ok) { flash(editingTrialId ? 'Épreuve modifiée ✓' : 'Épreuve créée ✓'); resetTrialForm(); $('#trial-new').open = false; }
 });
 

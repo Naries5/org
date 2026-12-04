@@ -94,6 +94,17 @@
     wordsCache.set(grid, out);
     return out;
   }
+  // Grille + tous les mots possibles, rangés du plus long au plus court
+  function gridSummary(g, dict, open) {
+    const n = Math.round(Math.sqrt(g.length)), words = allWords(g, dict).slice().sort((a, b) => b.length - a.length || a.localeCompare(b));
+    const pts = words.reduce((a, w) => a + wordPoints(w), 0);
+    const byLen = {}; words.forEach(w => (byLen[w.length] = byLen[w.length] || []).push(w));
+    return h('div', { class: 'wg-sum' },
+      h('div', { class: 'wg-mini', style: `grid-template-columns:repeat(${n},1fr)` }, [...g].map(L => h('span', {}, L))),
+      h('details', { open: open || null },
+        h('summary', {}, `${words.length} mots possibles · ${pts} points au total`),
+        Object.keys(byLen).sort((a, b) => b - a).map(L => h('p', { class: 'small' }, h('b', {}, `${L} lettres (${byLen[L].length}) : `), byLen[L].join(', ')))));
+  }
   const fmtGrid = g => { const n = Math.round(Math.sqrt(g.length)); return g.match(new RegExp(`.{1,${n}}`, 'g')).join(' '); };
 
   window.SPEED_TYPES = {
@@ -187,25 +198,46 @@
       needsDict: true,
       fields: [
         { key: 'size', label: 'Taille de la grille', kind: 'select', options: [['4', '4 × 4'], ['5', '5 × 5']] },
-        { key: 'grid', label: 'Lettres de la grille, ligne par ligne (ex. : MAIS ORTE LUNA PIED). Laisse vide pour tirer une bonne grille au hasard.', kind: 'text' },
+        { key: 'grid', label: 'Lettres de la grille, ligne par ligne (ex. : MAIS ORTE LUNA PIED), ou clique sur « Tirer une grille »', kind: 'text' },
         { key: 'minutes', label: 'Durée (compte à partir du clic sur « Débuter l’épreuve »)', kind: 'select', options: [['3', '3 minutes'], ['2', '2 minutes'], ['4', '4 minutes'], ['5', '5 minutes']] },
       ],
-      // Avant l'enregistrement : tire une grille riche si aucune n'est donnée
-      async prepare(c) {
-        const n = Number(c.size) || 4;
-        if (gridOf(c)) { c.grid = fmtGrid(gridOf(c)); return; }
-        const dict = await window.SPEED_DICT.load();
-        const words = dict;
-        let best = null, bestN = -1;
-        for (let k = 0; k < 40; k++) {
-          const g = randomGrid(n);
-          const found = allWords(g, words).length;
-          if (found > bestN) { best = g; bestN = found; }
-        }
-        c.grid = fmtGrid(best);
+      // La grille est fixée à l'avance par l'admin (bouton « Tirer une grille » ou saisie) ; ici on la met juste en forme.
+      prepare(c) { if (gridOf(c)) c.grid = fmtGrid(gridOf(c)); },
+      // Outils du formulaire admin : tirage d'une grille et liste de tous les mots possibles
+      adminForm(root) {
+        const gridIn = root.querySelector('#f-grid'), sizeIn = root.querySelector('#f-size');
+        const preview = h('div', { class: 'wg-admin' });
+        const draw = async () => {
+          const g = gridOf({ grid: gridIn.value }), n = Number(sizeIn.value) || 4;
+          if (g.length !== n * n) return preview.replaceChildren(h('p', { class: 'note' }, g.length ? `${g.length} lettres sur ${n * n}.` : 'Tire une grille ou écris-la.'));
+          preview.replaceChildren(h('p', { class: 'note' }, 'Calcul des mots possibles…'));
+          const dict = await window.SPEED_DICT.load();
+          if (gridOf({ grid: gridIn.value }) !== g) return;
+          preview.replaceChildren(gridSummary(g, dict, true));
+        };
+        const roll = h('button', { type: 'button', class: 'accent', onclick: async () => {
+          roll.disabled = true; roll.textContent = 'Tirage…';
+          try {
+            const dict = await window.SPEED_DICT.load(), n = Number(sizeIn.value) || 4;
+            let best = null, bestN = -1;
+            for (let k = 0; k < 40; k++) { const g = randomGrid(n), found = allWords(g, dict).length; if (found > bestN) { best = g; bestN = found; } }
+            gridIn.value = fmtGrid(best); await draw();
+          } finally { roll.disabled = false; roll.textContent = '🎲 Tirer une grille'; }
+        } }, '🎲 Tirer une grille');
+        gridIn.addEventListener('input', draw); sizeIn.addEventListener('change', draw);
+        gridIn.parentNode.append(h('div', { class: 'actions', style: 'margin-top:8px' }, roll), preview);
+        draw();
+      },
+      // Résumé sur la carte de l'épreuve (admin)
+      adminSummary(c) {
+        const g = gridOf(c), box = h('div', { class: 'wg-admin' });
+        if (!g) return null;
+        window.SPEED_DICT.load().then(d => box.replaceChildren(gridSummary(g, d, false))).catch(() => {});
+        return box;
       },
       validate(c) {
         const g = gridOf(c), n = Number(c.size) || 4;
+        if (!g.length) return 'Tire une grille (🎲) ou écris-la avant d’enregistrer.';
         if (g.length !== n * n) return `La grille doit avoir ${n * n} lettres (${n} lignes de ${n}). Il y en a ${g.length}.`;
       },
       publicConfig: c => ({ grid: gridOf(c), minutes: Number(c.minutes) || 3 }),

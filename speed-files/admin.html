@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=17">
+  <link rel="stylesheet" href="/speed-files/style.css?v=18">
 </head>
 <body class="admin">
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
@@ -59,6 +59,7 @@
         <button type="button" role="tab" data-tab="joueurs">Joueurs</button>
         <button type="button" role="tab" data-tab="epreuves">Épreuves</button>
         <button type="button" role="tab" data-tab="programme">Programme</button>
+        <button type="button" role="tab" data-tab="tester">Tester</button>
         <button type="button" role="tab" data-tab="reglages">Réglages</button>
         <span class="tab-sep"></span>
         <button type="button" role="tab" data-tab="direct" class="live-tab"><span class="live-dot"></span>En direct</button>
@@ -149,6 +150,15 @@
         </form>
       </details>
 
+      </div>
+
+      <div class="tab" data-panel="tester" hidden>
+      <section class="card">
+        <div class="card-title">Tester les épreuves</div>
+        <p class="note">Joue une épreuve exactement comme un joueur. Rien n’est enregistré et les joueurs ne voient rien.</p>
+        <div id="test-list"></div>
+      </section>
+      <div id="test-stage"></div>
       </div>
 
       <div class="tab" data-panel="direct" hidden>
@@ -253,9 +263,10 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=17"></script>
-  <script src="/speed-files/types.js?v=17"></script>
-  <script src="/speed-files/admin.js?v=17"></script>
-  <script src="/speed-files/admin-flow.js?v=17"></script>
+  <script src="/speed-files/common.js?v=18"></script>
+  <script src="/speed-files/types.js?v=18"></script>
+  <script src="/speed-files/admin.js?v=18"></script>
+  <script src="/speed-files/admin-flow.js?v=18"></script>
+  <script src="/speed-files/admin-test.js?v=18"></script>
 </body>
 </html>

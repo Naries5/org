@@ -648,3 +648,28 @@ button.shield.on { filter: none; opacity: 1; }
 .wg-word { padding: 5px 10px; border-radius: 8px; background: rgba(0, 0, 0, .05); font-weight: 600; letter-spacing: .03em; }
 .wg-word sup { color: #1e8449; margin-left: 3px; font-size: 11px; }
 @media (max-width: 760px) { .wg-main { grid-template-columns: 1fr; } .wg-cell { font-size: 26px; } }
+
+/* Admin : épreuves par tour, onglet Tester */
+.tour-head { display: flex; align-items: baseline; gap: 12px; margin: 22px 0 8px; font-weight: 700; flex-wrap: wrap; }
+.tour-head:first-child { margin-top: 0; }
+.tour-f { display: inline-block; min-width: 72px; font-family: var(--display); font-weight: 800; color: var(--pink, #e0177c); }
+.tour-empty { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.test-row { display: grid; grid-template-columns: 90px 1fr auto auto; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.test-banner { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 10px; font-weight: 600; }
+.admin .test-panel { width: 100%; background: #fff; color: #1b1830; border: 0; border-radius: 16px; min-height: 0; }
+.admin .test-panel .muted { color: #6b6680; }
+.admin .test-panel input { background: #fff; color: #1b1830; border-color: #d9d4c7; }
+.wg-sum { display: flex; gap: 18px; align-items: flex-start; margin: 10px 0; }
+.wg-mini { display: grid; gap: 4px; flex: none; }
+.wg-mini span { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; background: #f7f3ea; color: #1b1830; font-weight: 800; }
+.wg-sum details { flex: 1; }
+.wg-sum summary { cursor: pointer; font-weight: 700; margin-bottom: 6px; }
+.wg-sum p { margin: 4px 0; line-height: 1.5; }
+/* Le panneau de test garde l'apparence claire de la page joueur */
+.admin .test-panel button { background: #fff; color: #1b1830; border-color: #d9d4c7; }
+.admin .test-panel button:hover { background: #f3efe6; }
+.admin .test-panel button.accent { background: var(--pink); border-color: var(--pink); color: #fff; }
+.admin .test-panel button.primary { background: #1b1830; border-color: #1b1830; color: #fff; }
+.admin .test-panel .wg-cell { background: #f7f3ea; color: #1b1830; border-color: #d9d4c7; }
+.admin .test-panel .wg-cell.on { background: #1b1830; border-color: #1b1830; color: #fff; }
+.admin .test-panel .duel-btn { background: #f5f3f8; color: #1b1830; }
