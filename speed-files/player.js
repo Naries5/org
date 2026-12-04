@@ -92,7 +92,7 @@ function buildView() {
   };
   view.hero = h('section', { class: 'dr-hero', style: `background-image:url(${BG})` },
     h('header', { class: 'topbar' }, view.me, h('button', { class: 'link', onclick: logout }, 'Se déconnecter')),
-    h('div', { class: 'hero-title' }, view.kicker = h('div', { class: 'tour-kicker' }), view.title, view.sub));
+    h('div', { class: 'hero-title' }, view.title, view.sub));
   app.replaceChildren(
     view.hero,
     h('main', { class: 'stage' }, view.notice, view.body),
@@ -110,9 +110,7 @@ function render(s) {
   const m = /^(F\d+) - (.+)$/.exec(scr.title);
   view.title.replaceChildren(...(m ? [h('span', { class: 'tf' }, m[1]), ' - ', h('span', { class: 'tt' }, m[2])] : [h('span', { class: 'tt' }, scr.title)]));
   app.dataset.screen = scr.screen || '';
-  const ti = s.tour_info;
-  view.kicker.textContent = s.tour ? `Tour ${s.tour}` + (ti && ti.theme ? ' · ' + ti.theme : '') : '';
-  view.kicker.hidden = !s.tour;
+
   view.sub.textContent = scr.sub || '';
   view.sub.hidden = !scr.sub;
   const out = s.me.status === 'eliminated';
@@ -328,7 +326,7 @@ function shuffleScreen(s, F) {
   const sh = s.shuffle || { order: [], teams: [] };
   const k = shuffleCount(s);
   const done = k >= sh.order.length && sh.order.length > 0;
-  const title = s.tour > 1 ? 'Swap des équipes' : 'Mélange des équipes';
+  const title = 'Mélange des équipes';
   return { key: `shuf:${sh.at}:${k}`, screen: 'shuffle', title: `${F} - ${title}`,
     sub: done ? 'Les équipes sont formées !' : k ? `Tirage : ${k} / ${sh.order.length}` : 'Le tirage au sort va commencer…',
     build: () => {

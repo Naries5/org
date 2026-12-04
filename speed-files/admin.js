@@ -289,7 +289,7 @@ function trialCard(t) {
       h('span', { class: `badge ${t.status}` }, STATUS[t.status] + (rank ? ` · ${answered}/${t.participants.length} réponses` : '')),
     ),
     h('p', { class: 'tag' }, type ? type.label : t.type),
-    rank ? rankingTable(rank) : null,
+    rank ? rankingTable(rank, t) : null,
     h('div', { class: 'actions' }, buttons),
   );
 }
@@ -297,7 +297,13 @@ function trialCard(t) {
 // Ce que les joueurs verront (sans les réponses ni la correction détaillée).
 const publicRows = rank => rank.map(r => ({ rank: r.rank, of: r.of, team: r.team, id: r.player.id, name: r.player.name, character: r.player.character, submitted: r.submitted, timeMs: r.timeMs }));
 
-function rankingTable(rank) {
+function answerText(t, answer) {
+  const type = TYPES[t.type];
+  if (type && type.formatAnswer) return type.formatAnswer(t.config, answer);
+  return typeof answer === 'string' ? answer : JSON.stringify(answer);
+}
+
+function rankingTable(rank, t) {
   return h('table', { style: 'margin-top:12px' },
     h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Joueur'), h('th', {}, 'Réponse'), h('th', {}, 'Résultat'), h('th', { class: 'r' }, 'Temps'), h('th', {}))),
     h('tbody', {}, rank.flatMap((r, i) => {
@@ -308,7 +314,7 @@ function rankingTable(rank) {
       return [...head, h('tr', { class: isAlive ? '' : 'out' },
         h('td', { class: 'num' }, r.rank ?? '—'),
         h('td', {}, h('div', { class: 'who' }, portrait(r.player, 'xs'), h('div', {}, r.player.name, p && p.immune ? ' 🛡' : '', h('div', { class: 'tag' }, r.player.character || '')))),
-        h('td', { class: 'small' }, r.submitted ? (typeof r.answer === 'string' ? r.answer : JSON.stringify(r.answer)) : h('span', { class: 'muted' }, 'pas encore répondu')),
+        h('td', { class: 'small' }, r.submitted ? answerText(t, r.answer) : h('span', { class: 'muted' }, 'pas encore répondu')),
         h('td', { class: 'small ' + (r.score > 0 ? 'ok' : 'ko') }, r.detail ?? ''),
         h('td', { class: 'r small' }, formatTime(r.timeMs)),
         h('td', { class: 'r' }, isAlive
@@ -622,9 +628,10 @@ function renderTypeFields() {
   const type = TYPES[$('#t-type').value];
   $('#t-fields').replaceChildren(...(type ? type.fields : []).map(f => {
     const id = 'f-' + f.key;
-    const input = f.kind === 'text'
-      ? h('input', { type: 'text', id, 'data-key': f.key, 'data-kind': f.kind })
-      : h('textarea', { id, 'data-key': f.key, 'data-kind': f.kind });
+    if (f.kind === 'check') return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, 'data-key': f.key, 'data-kind': f.kind }), f.label);
+    const input = f.kind === 'text' ? h('input', { type: 'text', id, 'data-key': f.key, 'data-kind': f.kind, value: f.value || '' })
+      : f.kind === 'select' ? h('select', { id, 'data-key': f.key, 'data-kind': f.kind }, f.options.map(([v, l]) => h('option', { value: v }, l)))
+      : h('textarea', { id, 'data-key': f.key, 'data-kind': f.kind, rows: f.kind === 'lines' ? '8' : '3' }, f.value || '');
     return h('div', {}, h('label', { for: id }, f.label), input);
   }));
 }
@@ -635,8 +642,8 @@ $('#trial-form').addEventListener('submit', async e => {
   const type = TYPES[key];
   const config = {};
   for (const el of $('#t-fields').querySelectorAll('[data-key]')) {
-    config[el.dataset.key] = el.dataset.kind === 'lines'
-      ? el.value.split('\n').map(s => s.trim()).filter(Boolean)
+    config[el.dataset.key] = el.dataset.kind === 'lines' ? el.value.split('\n').map(s => s.trim()).filter(Boolean)
+      : el.dataset.kind === 'check' ? el.checked
       : el.value.trim();
   }
   const msg = type.validate ? type.validate(config) : null;
