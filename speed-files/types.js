@@ -127,12 +127,73 @@
     return out;
   }
   // Même règle que la fonction SQL speed_pedantix : mot identique, ou même mot au singulier/pluriel (s, x) au-delà de 3 lettres
-  const pxStem = w => (w.length > 3 ? w.replace(/[sx]$/, '') : null);
-  const pxMatch = (n, w) => n === w || (pxStem(w) !== null && n.length > 3 && pxStem(n) === pxStem(w));
+  // Comme Pédantix, un mot révèle toutes les formes de son « lemme » : « manger » révèle « mangeait »,
+  // « le » révèle « la », « les », « l' », « mort » révèle « morte », « morts »…
+  // Chaque mot du texte reçoit des clés (m) ; config.forms[clé] = toutes les formes qui le révèlent.
+  const GROUPS = [
+    'le la les l', 'un une', 'de d du des', 'au aux', 'ce cet cette ces c', 'mon ma mes', 'ton ta tes', 'son sa ses',
+    'notre nos', 'votre vos', 'leur leurs', 'il ils', 'elle elles', 'je j', 'me m moi', 'te t toi', 'se s soi', 'ne n',
+    'que qu', 'lui eux', 'quel quelle quels quelles', 'lequel laquelle lesquels lesquelles', 'tout toute tous toutes',
+    'aucun aucune', 'nul nulle', 'celui celle ceux celles', 'auquel auxquels auxquelles', 'duquel desquels desquelles',
+  ].map(g => g.split(' '));
+  const GROUP_OF = new Map(); GROUPS.forEach(g => g.forEach(w => GROUP_OF.set(w, 'g:' + g[0])));
+  // Base d'un nom ou adjectif : singulier masculin approximatif
+  function nounBase(w) {
+    if (w.length <= 3) return w;
+    if (/aux$/.test(w)) return w.slice(0, -3) + 'al';
+    if (/euses?$/.test(w)) return w.replace(/euses?$/, 'eux');
+    if (/ives?$/.test(w)) return w.replace(/ives?$/, 'if');
+    if (/ifs$/.test(w)) return w.slice(0, -1);
+    if (/eux$/.test(w)) return w;
+    let b = w;
+    if (/es$/.test(b) && b.length > 4) b = b.slice(0, -2);
+    else if (/[sx]$/.test(b)) b = b.slice(0, -1);
+    if (/e$/.test(b) && b.length > 3) b = b.slice(0, -1);
+    return b;
+  }
+  function nounForms(b) {
+    const f = [b, b + 's', b + 'e', b + 'es', b + 'x'];
+    if (/al$/.test(b)) f.push(b.slice(0, -2) + 'aux');
+    if (/eux$/.test(b)) f.push(b.slice(0, -3) + 'euse', b.slice(0, -3) + 'euses');
+    if (/if$/.test(b)) f.push(b.slice(0, -2) + 'ive', b.slice(0, -2) + 'ives', b + 's');
+    return f;
+  }
+  // Verbes : chargés seulement côté admin, au moment d'enregistrer l'épreuve
+  let verbsPromise = null;
+  const loadVerbs = () => verbsPromise || (verbsPromise = fetch('/speed-files/verbes-fr.txt?v=1').then(r => { if (!r.ok) throw new Error('Liste des verbes introuvable.'); return r.text(); }).then(txt => {
+    const formsOf = new Map(), lemmasOf = new Map();
+    for (const line of txt.split('\n')) {
+      const [inf, rest] = line.split(':'); if (!inf) continue;
+      const forms = [inf, ...(rest ? rest.split(',') : [])];
+      formsOf.set(inf, forms);
+      for (const f of forms) { const l = lemmasOf.get(f); if (l) l.push(inf); else lemmasOf.set(f, [inf]); }
+    }
+    return { formsOf, lemmasOf };
+  }).catch(e => { verbsPromise = null; throw e; }));
+  // Ajoute les clés m aux mots et remplit c.forms
+  function pxLemmas(c, verbs) {
+    const forms = {};
+    const add = (k, list) => { const s = new Set(forms[k] || []); list.forEach(x => s.add(x)); forms[k] = [...s]; };
+    for (const t of [...(c.tokens || []), ...(c.title_tokens || [])]) {
+      if (!t.n) continue;
+      const keys = [];
+      const g = GROUP_OF.get(t.n);
+      if (t.w.toLowerCase() === 'à') { keys.push('g:à'); add('g:à', ['a']); }  // « à » n'est pas une forme d'avoir
+      else if (g) { keys.push(g); add(g, GROUPS.find(x => 'g:' + x[0] === g)); }
+      else {
+        for (const inf of (verbs.lemmasOf.get(t.n) || []).slice(0, 4)) { keys.push('v:' + inf); add('v:' + inf, verbs.formsOf.get(inf)); }
+        if (!/^\d+$/.test(t.n)) { const b = nounBase(t.n); keys.push('n:' + b); add('n:' + b, [...nounForms(b), t.n]); }
+      }
+      if (keys.length) t.m = keys;
+    }
+    c.forms = forms;
+  }
+  // Même règle que la fonction SQL speed_pedantix : mot identique, ou une des formes de ses lemmes
+  const pxMatch = (c, t, w) => t.n === w || (t.m || []).some(k => ((c.forms || {})[k] || []).includes(w));
   function pxGuess(c, words) {
     const res = {};
     for (const w of words.slice(0, 300)) {
-      const hit = list => (list || []).map((t, i) => [i, t]).filter(([, t]) => t.n && pxMatch(t.n, w)).map(([i, t]) => [i, t.w]);
+      const hit = list => (list || []).map((t, i) => [i, t]).filter(([, t]) => t.n && pxMatch(c, t, w)).map(([i, t]) => [i, t.w]);
       res[w] = { text: hit(c.tokens), title: hit(c.title_tokens) };
     }
     return res;
@@ -140,9 +201,9 @@
   function pxResult(c, answer) {
     const words = [...new Set((Array.isArray(answer) ? answer : []).map(pxNorm).filter(Boolean))];
     const hidden = (c.tokens || []).filter(t => t.n);
-    const seen = hidden.filter(t => words.some(w => pxMatch(t.n, w))).length;
+    const seen = hidden.filter(t => words.some(w => pxMatch(c, t, w))).length;
     const title = (c.title_tokens || []).filter(t => t.n);
-    const found = title.length > 0 && title.every(t => words.some(w => pxMatch(t.n, w)));
+    const found = title.length > 0 && title.every(t => words.some(w => pxMatch(c, t, w)));
     return { found, pct: hidden.length ? (seen * 100) / hidden.length : 0, guesses: words.length };
   }
 
@@ -386,9 +447,10 @@
         { key: 'minutes', label: 'Durée (à partir du clic sur « Débuter l’épreuve »)', kind: 'select', options: [['15', '15 minutes'], ['10', '10 minutes'], ['20', '20 minutes'], ['30', '30 minutes'], ['0', 'Pas de limite']] },
         { key: 'small', label: 'Révéler d’office les petits mots (le, la, de, et…)', kind: 'check' },
       ],
-      prepare(c) {
+      async prepare(c) {
         c.tokens = pxTokens(c.text, !!c.small);
         c.title_tokens = pxTokens(c.answer, false);
+        pxLemmas(c, await loadVerbs());
       },
       validate(c) {
         if (!c.answer) return 'Indique le titre de la page à trouver.';
