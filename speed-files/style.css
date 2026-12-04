@@ -207,3 +207,17 @@ footer.foot { text-align: center; font-size: 13px; color: var(--muted); padding:
   .hero .hero-actions { justify-content: flex-start; }
 }
 .modal-card input[type=range]:focus { outline: none; }
+.flash { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+.badge.team { background: color-mix(in srgb, var(--team) 14%, #fff); color: var(--team); }
+.badge.team::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--team); margin-right: 6px; vertical-align: 1px; }
+.badge.immune { background: #fff4d6; color: #8a5a00; }
+.badge.votes { background: var(--pink-soft); color: var(--pink); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+tr.group td { background: var(--soft); font-weight: 600; padding: 6px 8px; }
+.team-title { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; font-weight: 700; }
+.team-title:first-of-type { margin-top: 0; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; }
+.stepper b { min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.stepper button { padding: 0 7px; line-height: 22px; }
+button.on { background: #fff4d6; border-color: #d98a00; color: #8a5a00; }
+.players select { padding: 5px 8px; font-size: 14px; width: auto; max-width: 140px; }

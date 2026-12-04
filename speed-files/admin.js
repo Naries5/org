@@ -4,7 +4,7 @@ const EVENT_KEY = 'speed-event';
 const POLL_MS = 4000;
 const STATUS = { draft: 'Brouillon', live: 'En cours', closed: 'Terminée', published: 'Classement publié' };
 const TYPES = window.SPEED_TYPES;
-const PLAYER_COLS = 'id,event_id,name,character,photo_v,code,status,created_at';
+const PLAYER_COLS = 'id,event_id,name,character,photo_v,code,status,created_at,team,immune,extra_votes';
 
 let events = [];
 let eventId = null;
@@ -22,6 +22,8 @@ const ev = () => events.find(e => e.id === eventId) || {};
 const alive = () => state.players.filter(p => p.status === 'alive');
 const fNow = () => Math.max((ev().size || 16) - state.players.filter(p => p.status === 'eliminated').length, 0);
 const charV = name => (state.chars.find(c => c.name === name) || {}).photo_v || 0;
+const teamsOf = () => [...new Set(state.players.map(p => p.team).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+const allTeams = () => state.players.map(p => p.team);
 const showErr = e => { $('#err').textContent = e ? e.message : ''; };
 
 // Lance une action puis recharge l'écran.
@@ -70,6 +72,7 @@ async function loadEvents() {
   $('#s-size').value = ev().size || 16;
   $('#s-reveal').checked = !!ev().cast_revealed;
   $('#s-start').value = toLocalInput(ev().starts_at);
+  teamsInputFilled = false;
   fillTypes();
   await load();
   clearInterval(timer);
@@ -133,21 +136,26 @@ async function load() {
 }
 
 // Classement : réponses d'abord, puis meilleur score, puis plus rapide.
+// Avec des équipes : un classement par équipe (place et nombre comptés dans l'équipe).
 function ranking(t) {
   const type = TYPES[t.type];
   const rows = (t.participants || []).map(pid => {
     const p = state.players.find(x => x.id === pid) || { id: pid, name: '(supprimé)', character: '', status: 'eliminated', photo_v: 0 };
     const s = state.subs.find(x => x.trial_id === t.id && x.player_id === pid);
     const r = s && type ? type.score(t.config, s.answer) : null;
-    return { player: p, submitted: !!s, answer: s ? s.answer : null, score: r ? r.score : null, detail: r ? r.detail : null, timeMs: s ? s.time_ms : null };
+    return { player: p, team: p.team || null, submitted: !!s, answer: s ? s.answer : null, score: r ? r.score : null, detail: r ? r.detail : null, timeMs: s ? s.time_ms : null };
   });
-  rows.sort((a, b) => (b.submitted - a.submitted) || ((b.score ?? 0) - (a.score ?? 0)) || ((a.timeMs ?? 0) - (b.timeMs ?? 0)));
-  rows.forEach((r, i) => { r.rank = r.submitted ? i + 1 : null; });
+  rows.sort((a, b) => (a.team || '').localeCompare(b.team || '', 'fr') || (b.submitted - a.submitted) || ((b.score ?? 0) - (a.score ?? 0)) || ((a.timeMs ?? 0) - (b.timeMs ?? 0)));
+  const count = {}, n = {};
+  rows.forEach(r => { n[r.team] = (n[r.team] || 0) + 1; });
+  rows.forEach(r => { count[r.team] = (count[r.team] || 0) + 1; r.rank = r.submitted ? count[r.team] : null; r.of = n[r.team]; });
   return rows;
 }
 
 // ---------- Rendu ----------
+let teamsInputFilled = false;
 function render() {
+  if (!teamsInputFilled && teamsOf().length) { $('#teams-names').value = teamsOf().join(', '); teamsInputFilled = true; }
   const f = fNow();
   const live = state.trials.find(t => t.status === 'live');
   $('#fcount').textContent = `F${f}`;
@@ -161,28 +169,78 @@ function render() {
   renderPlayers();
 }
 
-const setStatus = (p, status) => () => must(sb.from('speed_players').update({ status }).eq('id', p.id));
+const setStatus = (p, status) => () => must(sb.from('speed_players').update(status === 'eliminated' ? { status, immune: false, extra_votes: 0 } : { status }).eq('id', p.id));
+
+const update = (p, values) => () => must(sb.from('speed_players').update(values).eq('id', p.id));
 
 function renderPlayers() {
+  const teams = teamsOf();
   const rows = state.players.map(p => {
     const out = p.status === 'eliminated';
+    const teamSel = h('select', { 'aria-label': 'Équipe de ' + p.name, onchange: e => act(update(p, { team: e.target.value || null })) },
+      h('option', { value: '' }, '—'),
+      [...new Set([...teams, p.team].filter(Boolean))].map(tn => h('option', { value: tn, selected: tn === p.team }, tn)));
     return h('tr', { class: out ? 'out' : '' },
       h('td', { style: 'width:120px' }, h('div', { class: 'row' }, portrait(p, 'm'), p.character ? charPortrait(p.character, charV(p.character), 's', out) : null)),
       h('td', {}, h('div', {}, h('strong', {}, p.name)), h('div', { class: 'tag' }, p.character || '—')),
+      h('td', {}, out ? teamBadge(p.team, allTeams()) : teamSel),
+      h('td', {}, out ? null : h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+        h('button', { class: 'small' + (p.immune ? ' on' : ''), title: 'Immunité pour le prochain conseil', onclick: () => act(update(p, { immune: !p.immune })) }, p.immune ? 'Immunisé ✓' : 'Immuniser'),
+        h('span', { class: 'stepper', title: 'Votes en plus contre ce joueur au conseil' },
+          h('button', { class: 'small', 'aria-label': 'Retirer un vote', disabled: p.extra_votes <= 0, onclick: () => act(update(p, { extra_votes: Math.max(0, p.extra_votes - 1) })) }, '−'),
+          h('b', {}, String(p.extra_votes)),
+          h('button', { class: 'small', 'aria-label': 'Ajouter un vote', onclick: () => act(update(p, { extra_votes: p.extra_votes + 1 })) }, '+'),
+          h('span', { class: 'tag' }, 'vote' + (p.extra_votes > 1 ? 's' : ''))))),
       h('td', {}, h('span', { class: 'mono code' }, p.code)),
       h('td', { class: 'hide-sm' }, h('span', { class: 'badge' + (out ? ' out' : '') }, out ? 'Éliminé' : 'En vie')),
       h('td', { class: 'acts' },
         out
-          ? h('button', { class: 'small', onclick: () => act(setStatus(p, 'alive')) }, 'Repêcher')
-          : h('button', { class: 'small danger', onclick: () => act(setStatus(p, 'eliminated'), `Éliminer ${p.name} ?`) }, 'Éliminer'),
+          ? h('button', { class: 'small', onclick: () => act(update(p, { status: 'alive' })) }, 'Repêcher')
+          : h('button', { class: 'small danger', onclick: () => act(update(p, { status: 'eliminated', immune: false, extra_votes: 0 }), `Éliminer ${p.name} ?`) }, 'Éliminer'),
         h('button', { class: 'small', onclick: () => editPlayer(p) }, 'Modifier'),
-        h('button', { class: 'small', onclick: () => act(() => withNewCode(code => must(sb.from('speed_players').update({ code }).eq('id', p.id))), `Générer un nouveau code pour ${p.name} ? L’ancien ne marchera plus.`) }, 'Nouveau code'),
-        h('button', { class: 'small', onclick: () => act(() => must(sb.from('speed_players').delete().eq('id', p.id)), `Supprimer définitivement ${p.name} ?`) }, 'Supprimer'),
       ),
     );
   });
-  $('#players').replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: '5', class: 'muted' }, 'Aucun joueur pour l’instant.'))]));
+  $('#players').replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: '7', class: 'muted' }, 'Aucun joueur pour l’instant.'))]));
+
+  // Résumé des équipes
+  const alivePl = alive();
+  const summary = teams.map(tn => {
+    const n = alivePl.filter(p => p.team === tn).length;
+    return h('span', { class: 'badge team', style: `--team:${teamColor(tn, allTeams())}` }, `${tn} · ${n}`);
+  });
+  const none = alivePl.filter(p => !p.team).length;
+  if (teams.length && none) summary.push(h('span', { class: 'badge' }, `Sans équipe · ${none}`));
+  $('#teams-summary').replaceChildren(...(summary.length ? summary : [h('span', { class: 'tag' }, 'Pas d’équipes (individuel)')]));
 }
+
+// Tirage au sort : joueurs en vie mélangés, répartis à parts égales.
+$('#teams-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const names = [...new Set($('#teams-names').value.split(',').map(s => s.trim().slice(0, 40)).filter(Boolean))];
+  if (names.length < 2) return showErr(new Error('Indique au moins deux noms d’équipe.'));
+  const pl = alive();
+  if (!pl.length) return showErr(new Error('Aucun joueur en vie.'));
+  act(async () => {
+    const shuffled = [...pl];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    await Promise.all(shuffled.map((p, i) => must(sb.from('speed_players').update({ team: names[i % names.length] }).eq('id', p.id))));
+    await Promise.all(state.players.filter(p => p.status === 'eliminated' && p.team).map(p => must(sb.from('speed_players').update({ team: null }).eq('id', p.id))));
+    flash('Équipes tirées au sort ✓');
+  }, `Tirer au sort ${pl.length} joueurs en ${names.length} équipes (${names.join(', ')}) ? Les équipes actuelles seront remplacées.`);
+});
+$('#teams-merge').addEventListener('click', () => {
+  if (!teamsOf().length) return showErr(new Error('Il n’y a pas d’équipes à retirer.'));
+  act(async () => { await must(sb.from('speed_players').update({ team: null }).eq('event_id', eventId)); flash('Merge : équipes retirées ✓'); },
+    'Merge : retirer les équipes de tous les joueurs ? Les épreuves suivantes seront individuelles.');
+});
+$('#council-reset').addEventListener('click', () => {
+  act(async () => { await must(sb.from('speed_players').update({ immune: false, extra_votes: 0 }).eq('event_id', eventId)); flash('Immunités et votes en plus remis à zéro ✓'); },
+    'Retirer toutes les immunités et tous les votes en plus ?');
+});
 
 function renderTrials() {
   const list = [...state.trials].reverse();
@@ -214,24 +272,28 @@ function trialCard(t) {
 }
 
 // Ce que les joueurs verront (sans les réponses ni la correction détaillée).
-const publicRows = rank => rank.map(r => ({ rank: r.rank, id: r.player.id, name: r.player.name, character: r.player.character, submitted: r.submitted, timeMs: r.timeMs }));
+const publicRows = rank => rank.map(r => ({ rank: r.rank, of: r.of, team: r.team, id: r.player.id, name: r.player.name, character: r.player.character, submitted: r.submitted, timeMs: r.timeMs }));
 
 function rankingTable(rank) {
   return h('table', { style: 'margin-top:12px' },
     h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Joueur'), h('th', {}, 'Réponse'), h('th', {}, 'Résultat'), h('th', { class: 'r' }, 'Temps'), h('th', {}))),
-    h('tbody', {}, rank.map(r => {
+    h('tbody', {}, rank.flatMap((r, i) => {
       const p = state.players.find(x => x.id === r.player.id);
       const isAlive = p && p.status === 'alive';
-      return h('tr', { class: isAlive ? '' : 'out' },
+      const head = r.team && (i === 0 || rank[i - 1].team !== r.team)
+        ? [h('tr', { class: 'group' }, h('td', { colspan: '6' }, teamBadge(r.team, allTeams())))] : [];
+      return [...head, h('tr', { class: isAlive ? '' : 'out' },
         h('td', { class: 'num' }, r.rank ?? '—'),
-        h('td', {}, h('div', { class: 'who' }, portrait(r.player, 'xs'), h('div', {}, r.player.name, h('div', { class: 'tag' }, r.player.character || '')))),
+        h('td', {}, h('div', { class: 'who' }, portrait(r.player, 'xs'), h('div', {}, r.player.name, p && p.immune ? ' 🛡' : '', h('div', { class: 'tag' }, r.player.character || '')))),
         h('td', { class: 'small' }, r.submitted ? (typeof r.answer === 'string' ? r.answer : JSON.stringify(r.answer)) : h('span', { class: 'muted' }, 'pas encore répondu')),
         h('td', { class: 'small ' + (r.score > 0 ? 'ok' : 'ko') }, r.detail ?? ''),
         h('td', { class: 'r small' }, formatTime(r.timeMs)),
         h('td', { class: 'r' }, isAlive
-          ? h('button', { class: 'small danger', onclick: () => act(setStatus(p, 'eliminated'), `Éliminer ${p.name} ?`) }, 'Éliminer')
+          ? h('span', { class: 'row', style: 'justify-content:flex-end;gap:4px' },
+              h('button', { class: 'small' + (p.immune ? ' on' : ''), onclick: () => act(update(p, { immune: !p.immune })) }, p.immune ? 'Immunisé ✓' : 'Immuniser'),
+              h('button', { class: 'small danger', onclick: () => act(setStatus(p, 'eliminated'), `Éliminer ${p.name} ?`) }, 'Éliminer'))
           : (p ? h('span', { class: 'badge out' }, 'Éliminé') : null)),
-      );
+      )];
     })),
   );
 }
@@ -293,7 +355,7 @@ async function searchAnilist(name) {
       onclick: async () => {
         const f = await openCropper(c.img, { x: 50, y: 15, z: 1 });
         if (!f) return;
-        setCharPending(withFrame(c.img, f), 'Image AniList choisie, enregistrée avec le joueur.');
+        await setCharPending(withFrame(c.img, f));
         box.replaceChildren();
       },
     }, h('img', { src: c.img, alt: '', loading: 'lazy' }), h('div', { class: 'an' }, c.name), h('div', { class: 'am' }, c.media))) : [h('p', { class: 'msg' }, 'Aucun personnage trouvé sur AniList.')]));
@@ -313,6 +375,8 @@ function resetPlayerForm() {
   $('#player-form-title').textContent = 'Ajouter un joueur';
   $('#p-submit').textContent = 'Ajouter le joueur';
   $('#p-cancel').hidden = true;
+  $('#p-newcode').hidden = true;
+  $('#p-delete').hidden = true;
 }
 function editPlayer(p) {
   resetPlayerForm();
@@ -324,10 +388,22 @@ function editPlayer(p) {
   $('#player-form-title').textContent = 'Modifier ' + p.name;
   $('#p-submit').textContent = 'Enregistrer';
   $('#p-cancel').hidden = false;
+  $('#p-newcode').hidden = false;
+  $('#p-delete').hidden = false;
   $('#player-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
   $('#p-name').focus();
 }
 $('#p-cancel').addEventListener('click', resetPlayerForm);
+$('#p-newcode').addEventListener('click', async () => {
+  const p = state.players.find(x => x.id === editingId);
+  if (!p) return;
+  if (await act(() => withNewCode(code => must(sb.from('speed_players').update({ code }).eq('id', p.id))), `Générer un nouveau code pour ${p.name} ? L’ancien ne marchera plus.`)) flash('Nouveau code pour ' + p.name + ' ✓');
+});
+$('#p-delete').addEventListener('click', async () => {
+  const p = state.players.find(x => x.id === editingId);
+  if (!p) return;
+  if (await act(() => must(sb.from('speed_players').delete().eq('id', p.id)), `Supprimer définitivement ${p.name} ?`)) resetPlayerForm();
+});
 $('#p-char').addEventListener('input', () => { pendingChar = null; pendingCharRaw = null; updateCharPreview(true); });
 $('#p-photo').addEventListener('change', async e => {
   const file = e.target.files[0];
@@ -338,7 +414,7 @@ $('#p-photo').addEventListener('change', async e => {
     e.target.value = '';
     if (!f) return;
     pendingPhotoRaw = raw;
-    setPhotoPending(await cropToDataUrl(raw, f));
+    await setPhotoPending(await cropToDataUrl(raw, f));
   } catch (ex) { showErr(ex); }
 });
 $('#c-photo').addEventListener('change', async e => {
@@ -350,7 +426,7 @@ $('#c-photo').addEventListener('change', async e => {
     e.target.value = '';
     if (!f) return;
     pendingCharRaw = raw;
-    setCharPending(await cropToDataUrl(raw, f), 'Nouvelle image, enregistrée avec le joueur.');
+    await setCharPending(await cropToDataUrl(raw, f));
   } catch (ex) { showErr(ex); }
 });
 // Recadrer la photo de profil (nouvelle ou déjà enregistrée).
@@ -361,7 +437,7 @@ $('#p-recrop').addEventListener('click', async () => {
     const f = await openCropper(raw, { x: 50, y: 50, z: 1 });
     if (!f) return;
     pendingPhotoRaw = raw;
-    setPhotoPending(await cropToDataUrl(raw, f));
+    await setPhotoPending(await cropToDataUrl(raw, f));
   } catch (ex) { showErr(ex); }
 });
 // Recadrer l'image du personnage (lien AniList : cadrage enregistré ; fichier : image recoupée).
@@ -373,18 +449,33 @@ $('#c-recrop').addEventListener('click', async () => {
     const isLink = /^https:/.test(src);
     const f = await openCropper(src, isLink ? (parseFrame(src) || { x: 50, y: 15, z: 1 }) : { x: 50, y: 50, z: 1 });
     if (!f) return;
-    if (isLink) setCharPending(withFrame(src, f), 'Nouveau cadrage, enregistré avec le joueur.');
-    else { pendingCharRaw = src; setCharPending(await cropToDataUrl(src, f), 'Nouveau cadrage, enregistré avec le joueur.'); }
+    if (isLink) await setCharPending(withFrame(src, f));
+    else { pendingCharRaw = src; await setCharPending(await cropToDataUrl(src, f)); }
   } catch (ex) { showErr(ex); }
 });
-function setPhotoPending(src) {
-  pendingPhoto = src;
+// Une photo validée est enregistrée tout de suite si le joueur existe déjà.
+async function setPhotoPending(src) {
   setPreview('p-preview', h('div', { class: 'portrait m' }, framedImg(src)));
+  const p = editingId && state.players.find(x => x.id === editingId);
+  if (!p) { pendingPhoto = src; return; }
+  const ok = await act(() => must(sb.from('speed_players').update({ photo: src, photo_v: p.photo_v + 1 }).eq('id', p.id)));
+  if (ok) { pendingPhoto = null; flash('Photo de profil enregistrée ✓'); }
+  else pendingPhoto = src;
 }
-function setCharPending(src, note) {
-  pendingChar = src;
+// Une image de personnage validée est enregistrée tout de suite (elle ne dépend pas du joueur).
+async function setCharPending(src) {
   setPreview('c-preview', h('div', { class: 'portrait m char' }, framedImg(src)));
-  $('#c-note').textContent = note;
+  const name = $('#p-char').value.trim().slice(0, 60);
+  if (!name) { pendingChar = src; $('#c-note').textContent = 'Indique le nom du personnage : l’image sera enregistrée avec le joueur.'; return; }
+  const ok = await act(() => must(sb.from('speed_characters').upsert({ name, photo: src, photo_v: charV(name) + 1, updated_at: new Date().toISOString() }, { onConflict: 'name' })));
+  if (ok) { pendingChar = null; $('#c-note').textContent = `Image de ${name} enregistrée ✓ (réutilisée pour toutes les speeds).`; }
+  else pendingChar = src;
+}
+// Petit message de confirmation.
+function flash(msg) {
+  const el = h('div', { class: 'flash', role: 'status' }, msg);
+  document.body.append(el);
+  setTimeout(() => el.remove(), 2600);
 }
 
 // ---------- Recadrage ----------

@@ -121,3 +121,15 @@ function resizeImage(file, size = 400, align = 'center') {
     img.src = url;
   });
 }
+
+// Couleur d'une équipe (toujours la même pour un même nom dans une speed).
+const TEAM_COLORS = ['#d1006b', '#2f6fd1', '#d98a00', '#2a9d5c', '#7b4bd1', '#00939c'];
+function teamColor(team, all) {
+  const list = [...new Set(all.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const i = Math.max(0, list.indexOf(team));
+  return TEAM_COLORS[i % TEAM_COLORS.length];
+}
+function teamBadge(team, all) {
+  if (!team) return null;
+  return h('span', { class: 'badge team', style: `--team:${teamColor(team, all)}` }, team);
+}

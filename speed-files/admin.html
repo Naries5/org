@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
-  <link rel="stylesheet" href="/speed-files/style.css?v=4">
+  <link rel="stylesheet" href="/speed-files/style.css?v=5">
 </head>
 <body>
   <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
@@ -107,15 +107,36 @@
           <div class="actions">
             <button class="primary" type="submit" id="p-submit">Ajouter le joueur</button>
             <button type="button" id="p-cancel" hidden>Annuler</button>
+            <span style="flex:1"></span>
+            <button type="button" class="small" id="p-newcode" hidden>Nouveau code</button>
+            <button type="button" class="small danger" id="p-delete" hidden>Supprimer le joueur</button>
           </div>
         </form>
       </section>
       <section class="card">
         <div class="card-title"><span id="players-count">Inscrits</span><button class="small" id="copy-codes">Copier tous les codes</button></div>
         <table class="players">
-          <thead><tr><th></th><th>Joueur</th><th>Code</th><th class="hide-sm">Statut</th><th></th></tr></thead>
+          <thead><tr><th></th><th>Joueur</th><th>Équipe</th><th>Conseil</th><th>Code</th><th class="hide-sm">Statut</th><th></th></tr></thead>
           <tbody id="players"></tbody>
         </table>
+      </section>
+
+      <!-- Équipes -->
+      <h2 class="section">Équipes et conseil</h2>
+      <section class="card">
+        <div class="card-title"><span>Équipes</span><span id="teams-summary" class="row" style="gap:6px;text-transform:none;letter-spacing:0"></span></div>
+        <form id="teams-form">
+          <label for="teams-names">Noms des équipes, séparés par des virgules</label>
+          <div class="row">
+            <input id="teams-names" type="text" maxlength="200" value="Équipe 1, Équipe 2">
+            <button type="submit" class="accent">Tirage au sort</button>
+          </div>
+          <p class="note">Répartit au hasard les joueurs encore en vie, à parts égales. Sert au début (2 × 8) et au swap (2 × 6). Tu peux ensuite corriger joueur par joueur dans la liste.</p>
+        </form>
+        <div class="actions" style="border-top:1px solid var(--line);padding-top:14px">
+          <button type="button" id="teams-merge">Merge : retirer les équipes</button>
+          <button type="button" id="council-reset">Nouveau conseil : retirer immunités et votes en plus</button>
+        </div>
       </section>
 
       <!-- Réglages -->
@@ -162,8 +183,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script src="/config.js"></script>
-  <script src="/speed-files/common.js?v=4"></script>
+  <script src="/speed-files/common.js?v=5"></script>
   <script src="/speed-files/types.js?v=2"></script>
-  <script src="/speed-files/admin.js?v=4"></script>
+  <script src="/speed-files/admin.js?v=5"></script>
 </body>
 </html>

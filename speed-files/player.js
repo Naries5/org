@@ -16,6 +16,7 @@ photoLoader = id => must(sb.rpc('speed_photo', { p_code: code, p_player: id }));
 charLoader = name => must(sb.rpc('speed_character_photo', { p_code: code, p_name: name }));
 
 const getState = c => must(sb.rpc('speed_state', { p_code: c }));
+const teamNames = s => s.roster ? s.roster.map(p => p.team) : [s.me.team];
 const ordinal = n => n === 1 ? '1re' : n + 'e';
 
 function showLogin(message = '') {
@@ -120,6 +121,10 @@ function render(s) {
         s.me.character ? charPortrait(s.me.character, s.me.character_v, 's') : null,
         h('div', {}, h('div', { class: 'char-name' }, s.me.character || '—'), h('div', { class: 'discord' }, s.me.name)),
       ),
+      out ? null : h('div', { class: 'tags' },
+        teamBadge(s.me.team, teamNames(s)),
+        s.me.immune ? h('span', { class: 'badge immune' }, '🛡 Immunisé au prochain conseil') : null,
+        s.me.extra_votes > 0 ? h('span', { class: 'badge votes' }, `+${s.me.extra_votes} vote${s.me.extra_votes > 1 ? 's' : ''} contre toi au conseil`) : null),
     ),
   );
 
@@ -167,19 +172,21 @@ function renderResults(s) {
     view.results.replaceChildren(h('section', { class: 'card' }, head, mine
       ? h('div', { class: 'myrank' },
           mine.rank ? h('div', { class: 'big' }, String(mine.rank), h('sup', {}, mine.rank === 1 ? 're' : 'e')) : h('div', { class: 'big' }, '—'),
-          h('div', {}, mine.rank ? `sur ${r.count} participant${r.count > 1 ? 's' : ''}` : 'Pas de réponse envoyée', mine.submitted ? h('div', { class: 'muted small' }, 'Temps : ' + formatTime(mine.timeMs)) : null))
+          h('div', {}, mine.rank ? `sur ${mine.of || r.count}${mine.team ? ' dans ' + mine.team : ` participant${(mine.of || r.count) > 1 ? 's' : ''}`}` : 'Pas de réponse envoyée', mine.submitted ? h('div', { class: 'muted small' }, 'Temps : ' + formatTime(mine.timeMs)) : null))
       : h('p', { class: 'muted' }, 'Tu ne participais pas à cette épreuve.')));
     return;
   }
   const byId = new Map((s.roster || []).map(p => [p.id, p]));
   view.results.replaceChildren(h('section', { class: 'card' }, head,
-    h('table', {}, h('tbody', {}, (r.rows || []).map(row => {
+    h('table', {}, h('tbody', {}, (r.rows || []).flatMap((row, i, all) => {
       const p = byId.get(row.id) || { id: row.id, name: row.name, character: row.character, status: 'eliminated' };
-      return h('tr', { class: (p.status === 'eliminated' ? 'out ' : '') + (row.id === s.me.id ? 'mine' : '') },
+      const head = row.team && (i === 0 || all[i - 1].team !== row.team)
+        ? [h('tr', { class: 'group' }, h('td', { colspan: '3' }, teamBadge(row.team, (r.rows || []).map(x => x.team))))] : [];
+      return [...head, h('tr', { class: (p.status === 'eliminated' ? 'out ' : '') + (row.id === s.me.id ? 'mine' : '') },
         h('td', { class: 'num' }, row.rank ? ordinal(row.rank) : '—'),
         h('td', {}, h('div', { class: 'who' }, charPortrait(p.character, p.character_v, 'xs', p.status === 'eliminated'), p.character || p.name)),
         h('td', { class: 'r muted' }, row.submitted ? formatTime(row.timeMs) : 'pas de réponse'),
-      );
+      )];
     })))));
 }
 
@@ -189,13 +196,20 @@ function renderRoster(s) {
       h('div', {}, h('strong', { style: 'color:var(--ink)' }, 'Cast secret'), h('div', { class: 'small' }, `${s.size} participants. Le cast sera révélé plus tard.`))));
     return;
   }
+  const cell = p => h('div', { class: 'cell' + (p.status === 'eliminated' ? ' out' : '') },
+    p.character_v ? charPortrait(p.character, p.character_v, '', p.status === 'eliminated') : portrait(p),
+    h('div', { class: 'n' }, p.character || p.name, p.immune && p.status !== 'eliminated' ? ' 🛡' : ''),
+    h('div', { class: 'c' }, p.character ? p.name : ''),
+  );
+  const names = teamNames(s);
+  const teams = [...new Set(s.roster.filter(p => p.status !== 'eliminated').map(p => p.team).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const groups = teams.length
+    ? [...teams.map(tn => [teamBadge(tn, names), s.roster.filter(p => p.team === tn && p.status !== 'eliminated')]),
+       [h('span', { class: 'badge out' }, 'Éliminés'), s.roster.filter(p => p.status === 'eliminated')]].filter(g => g[1].length)
+    : [[null, s.roster]];
   view.roster.replaceChildren(
     h('div', { class: 'card-title' }, h('span', {}, 'Participants'), h('span', {}, `F${s.alive}`)),
-    h('div', { class: 'roster' }, s.roster.map(p => h('div', { class: 'cell' + (p.status === 'eliminated' ? ' out' : '') },
-      p.character_v ? charPortrait(p.character, p.character_v, '', p.status === 'eliminated') : portrait(p),
-      h('div', { class: 'n' }, p.character || p.name),
-      h('div', { class: 'c' }, p.character ? p.name : ''),
-    ))),
+    ...groups.flatMap(([title, list]) => [title ? h('div', { class: 'team-title' }, title) : null, h('div', { class: 'roster' }, list.map(cell))]),
   );
 }
 
