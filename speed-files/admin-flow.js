@@ -274,9 +274,11 @@ function flowTrial() {
   const live = state.trials.find(t => t.status === 'live');
   const current = live || active[active.length - 1];
   const out = [];
+  const pt = plannedTrial();
+  const vt = live || (pt && pt.status === 'draft' ? pt : null);
+  if (vt) out.push(videoCard(vt));
   if (current) out.push(trialCard(current));
   if (!live && drafts.length) {
-    const pt = plannedTrial();
     const sel = h('select', {}, drafts.map(t => h('option', { value: t.id, selected: pt && pt.id === t.id }, t.title + (pt && pt.id === t.id ? ' (prévue pour ce tour)' : ''))));
     out.push(h('section', { class: 'card' }, h('div', { class: 'card-title' }, 'Lancer une épreuve'),
       h('div', { class: 'row' }, sel, h('button', { class: 'accent', onclick: () => {
@@ -285,6 +287,21 @@ function flowTrial() {
   }
   if (!current && !drafts.length) out.push(h('section', { class: 'card' }, h('p', { class: 'muted' }, 'Aucune épreuve préparée.'), h('div', { class: 'actions' }, h('button', { onclick: () => showTab('epreuves') }, 'Créer une épreuve'))));
   return out;
+}
+
+// Vidéo d'explication : l'organisateur décide quand elle apparaît chez les joueurs.
+function videoCard(t) {
+  const url = t.public_config && t.public_config.video;
+  const shown = ((ev().phase_data || {}).video) === t.id;
+  const toggle = () => act(async () => {
+    await must(sb.rpc('speed_show_video', { p_event: ev().id, p_trial: shown ? null : t.id }));
+    flash(shown ? 'Vidéo masquée.' : 'Vidéo affichée chez les joueurs.');
+  });
+  return h('section', { class: 'card' },
+    h('div', { class: 'card-title' }, 'Vidéo d’explication — ' + t.title),
+    url ? h('p', { class: 'note' }, shown ? 'Les joueurs voient la vidéo (avant et après le lancement, jusqu’à ce qu’ils débutent l’épreuve).' : 'Les joueurs ne voient pas encore la vidéo.')
+      : h('p', { class: 'note' }, 'Pas de vidéo pour cette épreuve. Ajoute un lien dans Épreuves → Modifier.'),
+    h('div', { class: 'actions' }, url ? h('button', { class: shown ? '' : 'accent', onclick: toggle }, shown ? 'Masquer la vidéo' : '▶ Afficher la vidéo') : null));
 }
 
 function flowImmunity() {

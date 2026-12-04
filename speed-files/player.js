@@ -203,11 +203,12 @@ function pregameScreen(s) {
 
 function trialScreen(s, F) {
   const t = s.trial, r = s.results;
-  const key = `trial:${t ? t.id + ':' + t.submitted + ':' + !!t.my_start : ''}:${r ? r.id + ':' + (r.rows || []).length : ''}:${s.revealed}:${s.me.status}`;
+  const vid = s.video && s.video.url ? s.video : null;
+  const key = `trial:${t ? t.id + ':' + t.submitted + ':' + !!t.my_start : ''}:${r ? r.id + ':' + (r.rows || []).length : ''}:${s.revealed}:${s.me.status}:${vid ? vid.trial_id + vid.url : ''}`;
   return { key, screen: 'trial', title: `${F} - Épreuve`, sub: '', build: () => {
     const panel = h('section', { class: 'panel' });
     if (t && !t.submitted && s.me.status !== 'eliminated' && !t.my_start) {
-      panel.append(trialIntro(t));
+      panel.append(trialIntro(t, vid && vid.trial_id === t.id ? vid.url : null));
     } else if (t && !t.submitted && s.me.status !== 'eliminated') {
       const type = window.SPEED_TYPES[t.type];
       const err = h('p', { class: 'error' });
@@ -224,6 +225,11 @@ function trialScreen(s, F) {
     } else if (t) {
       panel.append(h('h2', { class: 'panel-title' }, t.title), h('div', { class: 'done', style: 'justify-content:center' }, h('span', { class: 'tick' }, '✓'),
         s.me.status === 'eliminated' ? 'Les joueurs en vie passent l’épreuve.' : 'Ta réponse est enregistrée. Les résultats seront annoncés par l’organisateur.'));
+    } else if (vid) {
+      // Vidéo d'explication affichée par l'organisateur avant le lancement
+      panel.append(h('div', { class: 'intro' }, h('h2', { class: 'panel-title' }, vid.title), videoEmbed(vid.url),
+        vid.rules ? h('p', { class: 'intro-rules' }, vid.rules) : null,
+        h('p', { class: 'muted small', style: 'text-align:center' }, 'L’épreuve va bientôt commencer. Reste sur cette page !')));
     } else if (r) {
       panel.append(resultsBlock(s));
     } else {
@@ -235,7 +241,7 @@ function trialScreen(s, F) {
 }
 
 // Écran d'accueil de l'épreuve : règles, vidéo d'explication, puis « Débuter l'épreuve » (le chrono part à ce clic).
-function trialIntro(t) {
+function trialIntro(t, video) {
   const c = t.config || {};
   const err = h('p', { class: 'error' });
   const btn = h('button', { class: 'accent start-btn', onclick: async () => {
@@ -246,7 +252,7 @@ function trialIntro(t) {
   } }, 'Débuter l’épreuve');
   return h('div', { class: 'intro' },
     h('h2', { class: 'panel-title' }, t.title),
-    c.video ? videoEmbed(c.video) : h('div', { class: 'video-soon' }, 'Vidéo d’explication bientôt disponible'),
+    video ? videoEmbed(video) : null,
     c.rules ? h('p', { class: 'intro-rules' }, c.rules) : null,
     h('p', { class: 'muted small', style: 'text-align:center' }, 'Le chrono démarre quand tu cliques. En cas d’égalité, le plus rapide gagne.'),
     h('div', { style: 'text-align:center' }, btn), err);
@@ -269,8 +275,8 @@ function resultsBlock(s) {
       ? h('div', { class: 'myrank', style: 'justify-content:center' },
           h('div', { class: 'big' }, mine.rank ? [String(mine.rank), h('sup', {}, mine.rank === 1 ? 're' : 'e')] : '—'),
           h('div', { style: 'text-align:left' }, mine.rank ? `sur ${mine.of || r.count}${mine.team ? ' dans ' + mine.team : ''}` : 'Pas de réponse envoyée',
-            mine.submitted ? h('div', { class: 'muted small' }, 'Temps : ' + formatTime(mine.timeMs)) : null))
-      : h('p', { class: 'muted' }, 'Tu ne participais pas à cette épreuve.'));
+            mine.submitted ? h('div', { class: 'muted small' }, [scoreText(mine), 'Temps : ' + formatTime(mine.timeMs)].filter(Boolean).join(' · ')) : null))
+      : h('p', { class: 'muted' }, 'Tu ne participais pas à cette épreuve.'), mistakesBlock(mine));
   }
   const byId = new Map((s.roster || []).map(p => [p.id, p]));
   return h('div', {}, head, h('table', {}, h('tbody', {}, (r.rows || []).flatMap((row, i, all) => {
@@ -280,8 +286,27 @@ function resultsBlock(s) {
     return [...groupHead, h('tr', { class: (p.status === 'eliminated' ? 'out ' : '') + (row.id === s.me.id ? 'mine' : '') },
       h('td', { class: 'num' }, row.rank ? ordinal(row.rank) : '—'),
       h('td', {}, h('div', { class: 'who' }, pic(p, 'xs', p.status === 'eliminated'), nameOf(p))),
-      h('td', { class: 'r muted' }, row.submitted ? formatTime(row.timeMs) : 'pas de réponse'))];
-  }))));
+      h('td', { class: 'r' }, row.submitted ? [h('b', {}, row.detail || ''), h('span', { class: 'muted' }, (row.detail ? ' · ' : '') + formatTime(row.timeMs))] : h('span', { class: 'muted' }, 'pas de réponse')))];
+  }))), mistakesBlock((r.rows || []).find(x => x.id === s.me.id)));
+}
+
+// « 12 / 15 » -> « 12 / 15 bonnes réponses »
+function scoreText(row) {
+  if (!row || !row.detail) return '';
+  return /^\d+ \/ \d+$/.test(row.detail) ? row.detail + ' bonnes réponses' : row.detail;
+}
+
+// Erreurs du joueur (envoyées seulement à lui)
+function mistakesBlock(row) {
+  if (!row || !row.submitted || !Array.isArray(row.mistakes)) return null;
+  const head = h('div', { class: 'stage-label' }, `Ton score : ${scoreText(row)}`);
+  if (!row.mistakes.length) return h('div', { class: 'mistakes' }, head, h('p', { class: 'muted' }, 'Aucune erreur, sans-faute !'));
+  return h('div', { class: 'mistakes' }, head,
+    h('p', { class: 'muted small' }, row.mistakes.length === 1 ? 'Ton erreur :' : `Tes ${row.mistakes.length} erreurs :`),
+    h('ul', {}, row.mistakes.map(m => h('li', {},
+      h('span', { class: 'm-pair' }, `${m.a} / ${m.b}`),
+      h('span', { class: 'm-ko' }, m.picked ? '✗ ' + m.picked : '✗ pas de réponse'),
+      h('span', { class: 'm-ok' }, '✓ ' + m.good)))));
 }
 
 function tilesOrEmpty(list, empty) {

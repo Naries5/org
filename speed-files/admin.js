@@ -167,7 +167,7 @@ function ranking(t) {
     const p = state.players.find(x => x.id === pid) || { id: pid, name: '(supprimé)', character: '', status: 'eliminated', photo_v: 0 };
     const s = state.subs.find(x => x.trial_id === t.id && x.player_id === pid);
     const r = s && type ? type.score(t.config, s.answer) : null;
-    return { player: p, team: p.team || null, submitted: !!s, answer: s ? s.answer : null, score: r ? r.score : null, detail: r ? r.detail : null, timeMs: s ? s.time_ms : null };
+    return { player: p, team: p.team || null, submitted: !!s, answer: s ? s.answer : null, score: r ? r.score : null, detail: r ? r.detail : null, mistakes: s && type && type.mistakes ? type.mistakes(t.config, s.answer) : null, timeMs: s ? s.time_ms : null };
   });
   rows.sort((a, b) => (a.team || '').localeCompare(b.team || '', 'fr') || (b.submitted - a.submitted) || ((b.score ?? 0) - (a.score ?? 0)) || ((a.timeMs ?? 0) - (b.timeMs ?? 0)));
   const count = {}, n = {};
@@ -322,8 +322,8 @@ function winnersOf(rank) {
   return (rank || []).filter(r => r.rank === 1).map(r => state.players.find(p => p.id === r.player.id)).filter(p => p && p.status === 'alive');
 }
 
-// Ce que les joueurs verront (sans les réponses ni la correction détaillée).
-const publicRows = rank => rank.map(r => ({ rank: r.rank, of: r.of, team: r.team, id: r.player.id, name: r.player.name, character: r.player.character, submitted: r.submitted, timeMs: r.timeMs }));
+// Ce que les joueurs verront : place, score, temps. Les erreurs ne sont envoyées qu'au joueur concerné (voir speed_state).
+const publicRows = rank => rank.map(r => ({ rank: r.rank, of: r.of, team: r.team, id: r.player.id, name: r.player.name, character: r.player.character, submitted: r.submitted, timeMs: r.timeMs, detail: r.detail, mistakes: r.mistakes }));
 
 function answerText(t, answer) {
   const type = TYPES[t.type];

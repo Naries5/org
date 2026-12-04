@@ -77,6 +77,12 @@
         const score = c.mode === 'streak' ? streak : good;
         return { score, detail: c.mode === 'streak' ? `série de ${streak} / ${pairs.length}` : `${good} / ${pairs.length}` };
       },
+      // Erreurs montrées au joueur dans les résultats (seulement les siennes)
+      mistakes(c, answer) {
+        const picks = Array.isArray(answer) ? answer : [];
+        return parsePairs(c).map((p, i) => ({ p, x: picks[i] })).filter(({ p, x }) => x !== p.answer).map(({ p, x }) => ({
+          a: p.a, b: p.b, picked: x === 'a' ? p.a : x === 'b' ? p.b : null, good: p.answer === 'a' ? p.a : p.b }));
+      },
       formatAnswer(c, answer) {
         const pairs = parsePairs(c);
         return (Array.isArray(answer) ? answer : []).map((x, i) => {

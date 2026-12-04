@@ -617,3 +617,13 @@ button.shield.on { filter: none; opacity: 1; }
 .start-btn { font-size: 20px; padding: 14px 34px; border-radius: 12px; }
 .intro .video, .intro .video-soon { max-width: 720px; width: 100%; margin: 0 auto; }
 .intro .video-soon { max-height: 200px; aspect-ratio: auto; height: 160px; }
+
+/* Résultats : erreurs du joueur */
+.mistakes { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 8px; }
+.mistakes .stage-label { color: inherit; }
+.mistakes ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.mistakes li { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 10px 14px; border-radius: 10px; background: rgba(0, 0, 0, .04); }
+.mistakes .m-pair { font-weight: 600; }
+.mistakes .m-ko { color: #c0392b; }
+.mistakes .m-ok { color: #1e8449; font-weight: 600; }
+@media (max-width: 600px) { .mistakes li { grid-template-columns: 1fr; gap: 2px; } }
