@@ -203,20 +203,24 @@ function pregameScreen(s) {
 
 function trialScreen(s, F) {
   const t = s.trial, r = s.results;
-  const key = `trial:${t ? t.id + ':' + t.submitted : ''}:${r ? r.id + ':' + (r.rows || []).length : ''}:${s.revealed}:${s.me.status}`;
+  const key = `trial:${t ? t.id + ':' + t.submitted + ':' + !!t.my_start : ''}:${r ? r.id + ':' + (r.rows || []).length : ''}:${s.revealed}:${s.me.status}`;
   return { key, screen: 'trial', title: `${F} - Épreuve`, sub: '', build: () => {
     const panel = h('section', { class: 'panel' });
-    if (t && !t.submitted && s.me.status !== 'eliminated') {
+    if (t && !t.submitted && s.me.status !== 'eliminated' && !t.my_start) {
+      panel.append(trialIntro(t));
+    } else if (t && !t.submitted && s.me.status !== 'eliminated') {
       const type = window.SPEED_TYPES[t.type];
       const err = h('p', { class: 'error' });
       const body = h('div', {});
       panel.append(h('h2', { class: 'panel-title' }, t.title), body, err);
+      const memoKey = `speed-memo-${t.id}-${code}`;
+      const memo = { get: () => { try { return JSON.parse(store.get('localStorage', memoKey)); } catch { return null; } }, set: v => store.set('localStorage', memoKey, JSON.stringify(v)) };
       if (!type) err.textContent = 'Type d’épreuve inconnu. Recharge la page.';
       else type.render(body, t.config || {}, async answer => {
         err.textContent = '';
-        try { await must(sb.rpc('speed_submit', { p_code: code, p_trial: t.id, p_answer: answer })); await refresh(); }
+        try { await must(sb.rpc('speed_submit', { p_code: code, p_trial: t.id, p_answer: answer })); store.del('localStorage', memoKey); await refresh(); }
         catch (e) { err.textContent = e.message; throw e; }
-      });
+      }, memo);
     } else if (t) {
       panel.append(h('h2', { class: 'panel-title' }, t.title), h('div', { class: 'done', style: 'justify-content:center' }, h('span', { class: 'tick' }, '✓'),
         s.me.status === 'eliminated' ? 'Les joueurs en vie passent l’épreuve.' : 'Ta réponse est enregistrée. Les résultats seront annoncés par l’organisateur.'));
@@ -228,6 +232,32 @@ function trialScreen(s, F) {
     }
     return panel;
   } };
+}
+
+// Écran d'accueil de l'épreuve : règles, vidéo d'explication, puis « Débuter l'épreuve » (le chrono part à ce clic).
+function trialIntro(t) {
+  const c = t.config || {};
+  const err = h('p', { class: 'error' });
+  const btn = h('button', { class: 'accent start-btn', onclick: async () => {
+    if (!confirm('Prêt(e) ? Le chrono démarre dès maintenant.')) return;
+    btn.disabled = true; err.textContent = '';
+    try { await must(sb.rpc('speed_trial_start', { p_code: code, p_trial: t.id })); await refresh(); }
+    catch (e) { err.textContent = e.message; btn.disabled = false; }
+  } }, 'Débuter l’épreuve');
+  return h('div', { class: 'intro' },
+    h('h2', { class: 'panel-title' }, t.title),
+    c.video ? videoEmbed(c.video) : h('div', { class: 'video-soon' }, 'Vidéo d’explication bientôt disponible'),
+    c.rules ? h('p', { class: 'intro-rules' }, c.rules) : null,
+    h('p', { class: 'muted small', style: 'text-align:center' }, 'Le chrono démarre quand tu cliques. En cas d’égalité, le plus rapide gagne.'),
+    h('div', { style: 'text-align:center' }, btn), err);
+}
+
+// Lien YouTube -> lecteur intégré ; fichier vidéo -> lecteur du navigateur.
+function videoEmbed(url) {
+  const yt = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/.exec(url);
+  if (yt) return h('div', { class: 'video' }, h('iframe', { src: `https://www.youtube-nocookie.com/embed/${yt[1]}`, title: 'Vidéo d’explication', allow: 'accelerometer; autoplay; encrypted-media; picture-in-picture', allowfullscreen: true }));
+  if (/^https:\/\//.test(url)) return h('div', { class: 'video' }, h('video', { src: url, controls: true, playsinline: true }));
+  return null;
 }
 
 function resultsBlock(s) {

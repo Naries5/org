@@ -295,6 +295,14 @@ function trialCard(t) {
   if (t.status === 'live') buttons.push(h('button', { class: 'primary', onclick: () => act(run('close'), 'Terminer l’épreuve ? Plus personne ne pourra répondre.') }, 'Terminer l’épreuve'));
   if (t.status === 'closed') buttons.push(h('button', { class: 'accent', onclick: () => act(run('publish', publicRows(rank))) }, 'Publier le classement'));
   if (t.status === 'published') buttons.push(h('button', { onclick: () => act(run('unpublish')) }, 'Masquer le classement'));
+  if (t.status === 'draft') buttons.push(h('button', { onclick: () => editTrial(t) }, 'Modifier'));
+  if (t.status === 'closed' || t.status === 'published') {
+    const winners = winnersOf(rank);
+    buttons.push(h('button', { class: 'on', disabled: !winners.length, onclick: () => act(async () => {
+      await Promise.all(winners.map(p => must(sb.from('speed_players').update({ immune: true }).eq('id', p.id))));
+      flash('Immunité donnée : ' + winners.map(p => p.name).join(', '));
+    }, `Donner l’immunité à ${winners.map(p => p.name).join(', ')} ?`) }, `🛡 Immuniser les gagnants (${winners.map(p => p.name).join(', ') || '—'})`));
+  }
   if (t.status !== 'draft') buttons.push(h('button', { onclick: () => act(run('reset'), 'Remettre en brouillon ? Toutes les réponses seront effacées.') }, 'Remettre à zéro'));
   buttons.push(h('button', { class: 'danger', onclick: () => act(() => must(sb.from('speed_trials').delete().eq('id', t.id)), `Supprimer « ${t.title} » et ses réponses ?`) }, 'Supprimer'));
 
@@ -307,6 +315,11 @@ function trialCard(t) {
     rank ? rankingTable(rank, t) : null,
     h('div', { class: 'actions' }, buttons),
   );
+}
+
+// Gagnants : le 1er de chaque équipe (ou le 1er tout court sans équipes), encore en vie.
+function winnersOf(rank) {
+  return (rank || []).filter(r => r.rank === 1).map(r => state.players.find(p => p.id === r.player.id)).filter(p => p && p.status === 'alive');
 }
 
 // Ce que les joueurs verront (sans les réponses ni la correction détaillée).
@@ -639,18 +652,41 @@ function fillTypes() {
   $('#t-type').replaceChildren(...Object.entries(TYPES).map(([key, t]) => h('option', { value: key }, t.label)));
   renderTypeFields();
 }
-function renderTypeFields() {
+let editingTrialId = null; // épreuve en brouillon en cours de modification
+function renderTypeFields(values) {
   const type = TYPES[$('#t-type').value];
-  $('#t-fields').replaceChildren(...(type ? type.fields : []).map(f => {
+  const v = values || {};
+  const fields = [...(type ? type.fields : []), ...(window.SPEED_COMMON_FIELDS || [])];
+  $('#t-fields').replaceChildren(...fields.map(f => {
     const id = 'f-' + f.key;
-    if (f.kind === 'check') return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, 'data-key': f.key, 'data-kind': f.kind }), f.label);
-    const input = f.kind === 'text' ? h('input', { type: 'text', id, 'data-key': f.key, 'data-kind': f.kind, value: f.value || '' })
-      : f.kind === 'select' ? h('select', { id, 'data-key': f.key, 'data-kind': f.kind }, f.options.map(([v, l]) => h('option', { value: v }, l)))
-      : h('textarea', { id, 'data-key': f.key, 'data-kind': f.kind, rows: f.kind === 'lines' ? '8' : '3' }, f.value || '');
+    const val = v[f.key] !== undefined ? v[f.key] : f.value;
+    if (f.kind === 'check') return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, 'data-key': f.key, 'data-kind': f.kind, checked: !!val }), f.label);
+    const input = f.kind === 'text' ? h('input', { type: 'text', id, 'data-key': f.key, 'data-kind': f.kind, value: val || '' })
+      : f.kind === 'select' ? h('select', { id, 'data-key': f.key, 'data-kind': f.kind }, f.options.map(([o, l]) => h('option', { value: o, selected: o === val }, l)))
+      : h('textarea', { id, 'data-key': f.key, 'data-kind': f.kind, rows: f.kind === 'lines' ? '10' : '3' }, Array.isArray(val) ? val.join('\n') : (val || ''));
     return h('div', {}, h('label', { for: id }, f.label), input);
   }));
 }
-$('#t-type').addEventListener('change', renderTypeFields);
+function resetTrialForm() {
+  editingTrialId = null;
+  $('#trial-form').reset();
+  renderTypeFields();
+  $('#trial-form button[type=submit]').textContent = 'Créer (brouillon)';
+  $('#trial-new summary').firstChild.textContent = '+ Nouvelle épreuve';
+}
+// Modifier une épreuve encore en brouillon (ex. ajouter la vidéo plus tard).
+function editTrial(t) {
+  showTab('epreuves');
+  editingTrialId = t.id;
+  $('#t-type').value = t.type;
+  $('#t-title').value = t.title;
+  renderTypeFields(t.config);
+  $('#trial-form button[type=submit]').textContent = 'Enregistrer les modifications';
+  $('#trial-new summary').firstChild.textContent = 'Modifier « ' + t.title + ' »';
+  $('#trial-new').open = true;
+  $('#trial-new').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('#t-type').addEventListener('change', () => renderTypeFields());
 $('#trial-form').addEventListener('submit', async e => {
   e.preventDefault();
   const key = $('#t-type').value;
@@ -663,10 +699,13 @@ $('#trial-form').addEventListener('submit', async e => {
   }
   const msg = type.validate ? type.validate(config) : null;
   if (msg) return showErr(new Error(msg));
-  const ok = await act(() => must(sb.from('speed_trials').insert({
-    event_id: eventId, title: $('#t-title').value.trim().slice(0, 120), type: key, config, public_config: type.publicConfig(config),
-  })));
-  if (ok) { $('#trial-form').reset(); renderTypeFields(); $('#trial-new').open = false; }
+  // Les joueurs reçoivent la version publique + les règles et la vidéo
+  const row = { title: $('#t-title').value.trim().slice(0, 120), type: key, config,
+    public_config: { ...type.publicConfig(config), rules: config.rules || '', video: config.video || '' } };
+  const ok = await act(() => editingTrialId
+    ? must(sb.from('speed_trials').update(row).eq('id', editingTrialId))
+    : must(sb.from('speed_trials').insert({ event_id: eventId, ...row })));
+  if (ok) { flash(editingTrialId ? 'Épreuve modifiée ✓' : 'Épreuve créée ✓'); resetTrialForm(); $('#trial-new').open = false; }
 });
 
 boot().catch(e => gate('Erreur : ' + e.message));
