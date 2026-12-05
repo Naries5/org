@@ -125,11 +125,14 @@
     const list = freq.split('\n').slice(600, 7000).filter(w => /^[a-z]{5,6}$/.test(w) && dict.has(w));
     return shuffle(list).slice(0, k);
   }
-  const DEFAULT_MELES = 'MONOKUMA, ESPOIR, DESESPOIR, PROCES, COUPABLE, INDICE, ACADEMIE, ULTIME, VOTE, ENQUETE';
+  const DEFAULT_MELES = 'MONOKUMA, VERITE, DESESPOIR, PROCES, COUPABLE, INDICE, ACADEMIE, ULTIME, VOTE, ENQUETE';
   async function generateAll(c, old) {
     const g = old || {};
     const motWords = String(c.mot_words || '').split(/[,;\s]+/).map(plain).filter(Boolean);
-    const melesWords = String(c.meles_words || DEFAULT_MELES).split(/[,;]+/).map(w => plain(w).toUpperCase()).filter(Boolean);
+    // Un mot caché dans un autre (ESPOIR dans DESESPOIR, à l'endroit ou à l'envers) prête à confusion : on garde le plus long
+    const melesAll = [...new Set(String(c.meles_words || DEFAULT_MELES).split(/[,;]+/).map(w => plain(w).toUpperCase()).filter(Boolean))];
+    const rev = w => [...w].reverse().join('');
+    const melesWords = melesAll.filter(w => !melesAll.some(o => o !== w && (o.includes(w) || o.includes(rev(w)))));
     const symbols = String(c.symbols || '🔥 🌊 🗿 🌙 ⚡').trim().split(/\s+/).filter(Boolean);
     if (symbols.length !== 5) throw new Error('Il faut exactement 5 symboles pour le coffre, séparés par des espaces.');
     if (motWords.length && motWords.length < 6) throw new Error('Mot mystère : donne au moins 6 mots (ou laisse vide pour 12 mots au hasard).');
@@ -529,7 +532,7 @@
       { key: 'bonus_s', label: 'Bonus si toute la tribu choisit « Aléatoire »', kind: 'select', options: [['30', '30 secondes'], ['60', '60 secondes'], ['0', 'pas de bonus']] },
       { key: 'symbols', label: 'Les 5 symboles du coffre (séparés par des espaces)', kind: 'text', value: '🔥 🌊 🗿 🌙 ⚡' },
       { key: 'mot_words', label: 'Mot mystère : réserve d’au moins 6 mots séparés par des virgules (vide = 12 mots au hasard). Il faut en trouver 3.', kind: 'text' },
-      { key: 'meles_words', label: 'Mots mêlés : mots à cacher, séparés par des virgules', kind: 'text', value: DEFAULT_MELES },
+      { key: 'meles_words', label: 'Mots mêlés : mots à cacher, séparés par des virgules (un mot contenu dans un autre est retiré)', kind: 'text', value: DEFAULT_MELES },
       { key: 'gen', label: '', kind: 'hidden' },
     ],
     async prepare(c) {
@@ -539,7 +542,7 @@
     },
     validate(c) { if (!c.stations || !c.chest) return 'Grilles manquantes : clique sur « Générer les grilles ».'; },
     // Épreuves générées avant : 4 grilles du Fil, réserve de mots, memory de 15 paires
-    needsUpgrade: c => !!(c.stations && (c.stations.fil.grids.length < 4 || c.stations.mot.words.length < 6 || c.stations.memory.cards.length < 48 || !c.stations.sudoku.easy)),
+    needsUpgrade: c => !!(c.stations && (c.stations.meles.words.some(w => c.stations.meles.words.some(o => o !== w && (o.includes(w) || o.includes([...w].reverse().join(''))))) || c.stations.fil.grids.length < 4 || c.stations.mot.words.length < 6 || c.stations.memory.cards.length < 48 || !c.stations.sudoku.easy)),
     publicConfig: c => ({
       minutes: Number(c.minutes) || 20, lock_s: Number(c.lock_s) || 10, bonus_s: Number(c.bonus_s) || 0,
       stations: {
