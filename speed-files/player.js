@@ -539,3 +539,39 @@ setInterval(tick, 250);
 
 if (code) refresh().then(() => { if (code) poll(); }).catch(() => showLogin('Connexion impossible, réessaie.'));
 else showLogin();
+
+// ---------- Anti-triche pendant une épreuve ----------
+// Une épreuve est « en cours » pour ce joueur s'il a cliqué sur « Débuter » et n'a pas encore répondu.
+const AWAY_KEY = 'speed-away';
+const inTrial = () => !APERCU && last && last.trial && last.trial.my_start && !last.trial.submitted ? last.trial.id : null;
+// 1. Sorties de page (autre onglet, autre application) : comptées et chronométrées, envoyées au retour
+function awayStart() {
+  const id = inTrial(); if (!id || store.get('localStorage', AWAY_KEY)) return;
+  store.set('localStorage', AWAY_KEY, JSON.stringify({ id, at: Date.now() }));
+}
+function awayEnd() {
+  let a = null; try { a = JSON.parse(store.get('localStorage', AWAY_KEY) || 'null'); } catch { a = null; }
+  if (!a) return;
+  const ms = Date.now() - a.at;
+  if (ms < 800 || !code) return store.del('localStorage', AWAY_KEY);   // un clignement (notification, clic hors fenêtre) ne compte pas
+  if (awayEnd.busy) return;
+  awayEnd.busy = true;
+  // La sortie n'est effacée qu'une fois bien enregistrée (sinon elle repart au prochain retour)
+  sb.rpc('speed_away', { p_code: code, p_trial: a.id, p_ms: Math.round(ms) })
+    .then(r => { if (!r.error) store.del('localStorage', AWAY_KEY); }, () => {})
+    .finally(() => { awayEnd.busy = false; });
+}
+document.addEventListener('visibilitychange', () => (document.hidden ? awayStart() : awayEnd()));
+window.addEventListener('blur', awayStart);
+window.addEventListener('focus', awayEnd);
+window.addEventListener('pagehide', awayStart);
+setTimeout(awayEnd, 1500);   // retour après un rechargement ou une fermeture de la page
+// 2. Copier, couper et clic droit bloqués pendant une épreuve (la saisie reste possible)
+for (const ev of ['copy', 'cut', 'contextmenu', 'dragstart']) {
+  document.addEventListener(ev, e => {
+    if (!inTrial()) return;
+    if (ev !== 'contextmenu' && e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    e.preventDefault();
+  });
+}
+setInterval(() => document.body.classList.toggle('no-select', !!inTrial()), 500);

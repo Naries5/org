@@ -848,3 +848,8 @@ button.shield.on { filter: none; opacity: 1; }
 .mm-fb .mm-dot { width: 16px; height: 16px; }
 .mm-legend { display: flex; gap: 22px; flex-wrap: wrap; justify-content: flex-end; font-size: 14px; color: #5f5a70; margin-bottom: 4px; }
 .mm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Pendant une épreuve : pas de sélection de texte (sauf dans les champs de saisie) */
+body.no-select .panel { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.no-select .panel input, body.no-select .panel textarea { -webkit-user-select: text; user-select: text; }
+.away { color: #e5534b; font-weight: 700; white-space: nowrap; }

@@ -169,7 +169,9 @@ async function load() {
     const [tms, mbs, dns] = await Promise.all(['speed_st_team', 'speed_st_member', 'speed_st_done'].map(tb => sb.from(tb).select('*').in('trial_id', stIds).then(r => r.error ? [] : r.data)));
     for (const id of stIds) st[id] = { teams: tms.filter(x => x.trial_id === id), members: mbs.filter(x => x.trial_id === id), done: dns.filter(x => x.trial_id === id) };
   }
-  state = { players, trials, subs, chars, votes, library, usage, st };
+  const played = trials.filter(t => t.status !== 'draft').map(t => t.id);
+  const away = played.length ? await sb.from('speed_away').select('*').in('trial_id', played).then(r => r.error ? [] : r.data) : [];
+  state = { players, trials, subs, chars, votes, library, usage, st, away };
   // Classements publiés avant l'ajout du score et des erreurs : on les complète une fois.
   const old = trials.filter(t => t.status === 'published' && Array.isArray(t.results) && t.results.some(r => r.submitted && !('detail' in r)));
   if (old.length && !load.upgrading) {
@@ -411,20 +413,28 @@ function answerText(t, answer) {
 }
 
 // opts.live : sans les boutons Immuniser / Éliminer par joueur (gérés à gauche et au conseil)
+// Sorties de page pendant l'épreuve (onglet ou application quittés) : en rouge, avec le temps passé dehors
+function awayCell(t, playerId) {
+  const a = (state.away || []).find(x => x.trial_id === t.id && x.player_id === playerId);
+  if (!a || !a.exits) return h('td', { class: 'r small muted' }, '—');
+  return h('td', { class: 'r small away', title: `${a.exits} sortie(s) de la page, ${formatTime(Number(a.away_ms))} au total hors de l’épreuve` },
+    `⚠ ${a.exits} · ${formatTime(Number(a.away_ms))}`);
+}
 function rankingTable(rank, t, opts = {}) {
   return h('table', { style: 'margin-top:12px' },
-    h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Joueur'), h('th', {}, 'Réponse'), h('th', {}, 'Résultat'), h('th', { class: 'r' }, 'Temps'), h('th', {}))),
+    h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Joueur'), h('th', {}, 'Réponse'), h('th', {}, 'Résultat'), h('th', { class: 'r' }, 'Temps'), h('th', { class: 'r', title: 'Onglet ou application quittés pendant l’épreuve' }, 'Sorties'), h('th', {}))),
     h('tbody', {}, rank.flatMap((r, i) => {
       const p = state.players.find(x => x.id === r.player.id);
       const isAlive = p && p.status === 'alive';
       const head = r.team && (i === 0 || rank[i - 1].team !== r.team)
-        ? [h('tr', { class: 'group' }, h('td', { colspan: '6' }, teamBadge(r.team, allTeams())))] : [];
+        ? [h('tr', { class: 'group' }, h('td', { colspan: '7' }, teamBadge(r.team, allTeams())))] : [];
       return [...head, h('tr', { class: isAlive ? '' : 'out' },
         h('td', { class: 'num' }, r.rank ?? '—'),
         h('td', {}, h('div', { class: 'who' }, portrait(r.player, 'xs'), h('div', {}, r.player.name, p && p.immune ? ' 🛡' : '', h('div', { class: 'tag' }, r.player.character || '')))),
         h('td', { class: 'small' }, r.submitted ? answerText(t, r.answer) : h('span', { class: 'muted' }, 'pas encore répondu')),
         h('td', { class: 'small ' + (r.score > 0 ? 'ok' : 'ko') }, r.detail ?? ''),
         h('td', { class: 'r small' }, formatTime(r.timeMs)),
+        awayCell(t, r.player.id),
         h('td', { class: 'r' }, opts.live ? (p && p.immune ? '🛡' : '') : isAlive
           ? h('span', { class: 'row', style: 'justify-content:flex-end;gap:4px' },
               h('button', { class: 'small' + (p.immune ? ' on' : ''), onclick: () => act(update(p, { immune: !p.immune })) }, p.immune ? 'Immunisé ✓' : 'Immuniser'),
