@@ -912,3 +912,8 @@ body.no-select .panel input, body.no-select .panel textarea { -webkit-user-selec
 .cs-msg { text-align: center; min-height: 1.2em; margin: .2rem 0; font-size: .9rem; }
 .cs-msg.ko { color: var(--pink); }
 @media (max-width: 560px) { .cs-cell { min-height: 80px; padding: 6px 3px; } .cs-clue { font-size: .68rem; } }
+.admin .test-panel .cs-cell { background: var(--card); }
+.admin .test-panel .cs-cell.inno { background: var(--ok-soft); border-color: var(--ok); }
+.admin .test-panel .cs-cell.crim { background: var(--pink-soft); border-color: var(--pink); }
+.cs-cell.inno .cs-name::after { content: ' · innocent(e)'; font-weight: 500; font-size: .7rem; color: var(--ok); }
+.cs-cell.crim .cs-name::after { content: ' · criminel(le)'; font-weight: 500; font-size: .7rem; color: var(--pink); }
