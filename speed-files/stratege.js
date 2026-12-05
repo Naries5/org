@@ -130,6 +130,8 @@
     const g = old || {};
     const motWords = String(c.mot_words || '').split(/[,;\s]+/).map(plain).filter(Boolean);
     // Un mot caché dans un autre (ESPOIR dans DESESPOIR, à l'endroit ou à l'envers) prête à confusion : on garde le plus long
+    // Ancienne liste par défaut : ESPOIR (contenu dans DESESPOIR) devient VERITE
+    if (/\bESPOIR\b/i.test(c.meles_words || '') && /DESESPOIR/i.test(c.meles_words || '') && !/VERITE|VÉRITÉ/i.test(c.meles_words || '')) c.meles_words = c.meles_words.replace(/\bESPOIR\b/i, 'VERITE');
     const melesAll = [...new Set(String(c.meles_words || DEFAULT_MELES).split(/[,;]+/).map(w => plain(w).toUpperCase()).filter(Boolean))];
     const rev = w => [...w].reverse().join('');
     const melesWords = melesAll.filter(w => !melesAll.some(o => o !== w && (o.includes(w) || o.includes(rev(w)))));
@@ -542,7 +544,7 @@
     },
     validate(c) { if (!c.stations || !c.chest) return 'Grilles manquantes : clique sur « Générer les grilles ».'; },
     // Épreuves générées avant : 4 grilles du Fil, réserve de mots, memory de 15 paires
-    needsUpgrade: c => !!(c.stations && (c.stations.meles.words.some(w => c.stations.meles.words.some(o => o !== w && (o.includes(w) || o.includes([...w].reverse().join(''))))) || c.stations.fil.grids.length < 4 || c.stations.mot.words.length < 6 || c.stations.memory.cards.length < 48 || !c.stations.sudoku.easy)),
+    needsUpgrade: c => !!(c.stations && ((/\bESPOIR\b/i.test(c.meles_words || '') && /DESESPOIR/i.test(c.meles_words || '')) ||c.stations.meles.words.some(w => c.stations.meles.words.some(o => o !== w && (o.includes(w) || o.includes([...w].reverse().join(''))))) || c.stations.fil.grids.length < 4 || c.stations.mot.words.length < 6 || c.stations.memory.cards.length < 48 || !c.stations.sudoku.easy)),
     publicConfig: c => ({
       minutes: Number(c.minutes) || 20, lock_s: Number(c.lock_s) || 10, bonus_s: Number(c.bonus_s) || 0,
       stations: {
