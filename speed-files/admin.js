@@ -219,7 +219,7 @@ function ranking(t) {
     const p = state.players.find(x => x.id === pid) || { id: pid, name: '(supprimé)', character: '', status: 'eliminated', photo_v: 0 };
     const s = state.subs.find(x => x.trial_id === t.id && x.player_id === pid);
     const r = s && type ? type.score(t.config, s.answer) : null;
-    return { player: p, team: p.team || null, submitted: !!s, answer: s ? s.answer : null, score: r ? r.score : null, detail: r ? r.detail : null, mistakes: s && type && type.mistakes ? type.mistakes(t.config, s.answer) : null, timeMs: s ? s.time_ms : null };
+    return { player: p, team: p.team || null, submitted: !!s, answer: s ? s.answer : null, score: r ? r.score : null, detail: r ? r.detail : null, mistakes: s && type && type.mistakes ? type.mistakes(t.config, s.answer) : null, timeMs: s ? s.time_ms + (type && type.penaltyMs ? type.penaltyMs(t.config, s.answer) : 0) : null };
   });
   rows.sort((a, b) => (a.team || '').localeCompare(b.team || '', 'fr') || (b.submitted - a.submitted) || ((b.score ?? 0) - (a.score ?? 0)) || ((a.timeMs ?? 0) - (b.timeMs ?? 0)));
   const count = {}, n = {};

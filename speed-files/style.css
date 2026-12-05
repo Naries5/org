@@ -894,3 +894,21 @@ body.no-select .panel input, body.no-select .panel textarea { -webkit-user-selec
 @media (max-width: 560px) { .cl-sheet { grid-template-columns: 1fr; } }
 .admin .test-panel .cl-name { background: none; border-color: transparent; }
 .admin .test-panel .cl-row.chosen .cl-name { border-color: currentColor; }
+
+/* Le Juge (Clues by Sam) */
+.cs-grid { display: grid; grid-template-columns: 1.2rem repeat(4, 1fr); gap: 6px; align-items: stretch; }
+.cs-ax { display: flex; align-items: center; justify-content: center; font-size: .75rem; color: var(--muted); font-weight: 600; }
+.cs-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-height: 96px; padding: 8px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-align: center; white-space: normal; }
+.cs-cell.sel { outline: 2px solid var(--pink); outline-offset: 1px; }
+.cs-cell.inno { background: var(--ok-soft); border-color: var(--ok); }
+.cs-cell.crim { background: var(--pink-soft); border-color: var(--pink); }
+.cs-name { font-weight: 700; font-size: .9rem; }
+.cs-job { font-size: .7rem; color: var(--muted); }
+.cs-q { margin-top: auto; margin-bottom: auto; font-size: 1.3rem; color: var(--muted); }
+.cs-clue { font-size: .75rem; line-height: 1.25; margin-top: 4px; }
+.cs-bar { display: flex; gap: .5rem; align-items: center; justify-content: center; flex-wrap: wrap; margin: .9rem 0 .3rem; min-height: 2.4rem; }
+.cs-b.inno { border-color: var(--ok); color: var(--ok); }
+.cs-b.crim { border-color: var(--pink); color: var(--pink); }
+.cs-msg { text-align: center; min-height: 1.2em; margin: .2rem 0; font-size: .9rem; }
+.cs-msg.ko { color: var(--pink); }
+@media (max-width: 560px) { .cs-cell { min-height: 80px; padding: 6px 3px; } .cs-clue { font-size: .68rem; } }

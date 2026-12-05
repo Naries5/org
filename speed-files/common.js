@@ -161,7 +161,7 @@ function formatLeft(ms) {
 // Programme par défaut (déroulé de la saison Danganronpa), modifiable dans l'admin.
 const DEFAULT_TOURS = [
   { n: 1, block: 'V1', label: 'F16 - F15', theme: 'Le Chercheur Ultime', trial: 'Deviner ce qui est le MOINS recherché sur Google entre deux recherches.' },
-  { n: 2, block: 'V1', label: 'F14 - F13', theme: '', trial: '' },
+  { n: 2, block: 'V1', label: 'F14 - F13', theme: 'Le Juge Ultime', trial: 'Clues by Sam : 20 élèves innocents ou criminels, une grille fixe, interdit de deviner.' },
   { n: 3, block: 'V2', label: 'F12 - F11', theme: '', trial: '' },
   { n: 4, block: 'V2', label: 'F10', theme: 'Le Stratège Ultime', trial: 'Tribu contre tribu : 5 postes, 5 indices, un coffre.' },
   { n: 5, block: 'Merge', label: 'F9', theme: 'Le ??? Ultime', trial: 'Pédantix, page « Peine de mort ».' },
@@ -196,7 +196,7 @@ function ts(iso) {
 
 // Mise à jour du site : les pages ouvertes se rechargent d'elles-mêmes quand une nouvelle version est en ligne.
 // (sauf pendant qu'un joueur écrit son bulletin ; côté admin, un bouton « Recharger » apparaît)
-const SPEED_VERSION = '49';
+const SPEED_VERSION = '50';
 setInterval(async () => {
   try {
     const v = (await (await fetch('/speed-files/version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();

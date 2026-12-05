@@ -124,6 +124,7 @@ const DR_PAIRS = [
 ];
 const DR_PLAN = [
   { tour: 'F16 - F15', type: 'plus_recherche', title: 'La Recherche Ultime', config: { pairs: DR_PAIRS } },
+  { tour: 'F14 - F13', type: 'clues', title: 'Le Juge Ultime', config: {} },
   { tour: 'F10', type: 'stratege', title: 'Le Stratège Ultime', config: {} },
   { tour: 'F9', type: 'pedantix', title: 'Le ??? Ultime', config: null },          // texte collé par Naries : on ne le crée pas ici
   { tour: 'F8', type: 'grille_mots', title: 'L’Encyclopédiste Ultime', config: {} },
