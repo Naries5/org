@@ -167,7 +167,8 @@
         line.setAttribute('points', path.map(i => `${i % n + 0.5},${Math.floor(i / n) + 0.5}`).join(' '));
         cells.forEach((c, i) => c.classList.toggle('on', path.includes(i)));
         status.textContent = `Grille ${gi + 1} / ${grids.length} · ${path.length} / ${N} cases`;
-        if (!solved && path.length === N && nums[path[N - 1]] === max) { solved = true; setTimeout(() => { gi++; gi < grids.length ? draw() : done({}); }, 350); }
+        // Gagné : toutes les cases, tous les numéros dans l'ordre (le chemin peut finir n'importe où après le dernier)
+        if (!solved && path.length === N && nextNum() > max) { solved = true; setTimeout(() => { gi++; gi < grids.length ? draw() : done({}); }, 350); }
       };
       const tryAdd = i => {
         if (i == null || solved) return;
