@@ -4,7 +4,7 @@
 (function () {
   const SUSPECTS = ['Makoto Naegi', 'Kyoko Kirigiri', 'Byakuya Togami', 'Toko Fukawa', 'Aoi Asahina', 'Yasuhiro Hagakure',
     'Sakura Ogami', 'Mondo Owada', 'Kiyotaka Ishimaru', 'Chihiro Fujisaki', 'Leon Kuwata', 'Sayaka Maizono',
-    'Celestia Ludenberg', 'Hifumi Yamada', 'Mukuro Ikusaba', 'Hajime Hinata', 'Nagito Komaeda', 'Chiaki Nanami'];
+    'Celestia Ludenberg', 'Hifumi Yamada', 'Kazuichi Soda', 'Hajime Hinata', 'Nagito Komaeda', 'Chiaki Nanami'];
   const WEAPONS = ['Couteau de cuisine', 'Haltère', 'Marteau', 'Batte de baseball', 'Katana', 'Corde', 'Fiole de poison',
     'Pic à glace', 'Lance', 'Arbalète', 'Ciseaux', 'Chaîne', 'Pied-de-biche', 'Trophée', 'Boule de cristal', 'Hache',
     'Seringue', 'Fer à repasser'];
@@ -145,7 +145,7 @@
       c.minutes = c.minutes || '10';
       c.suspects = SUSPECTS.slice(); c.weapons = WEAPONS.slice(); c.rooms = ROOMS.slice();
     },
-    needsUpgrade: c => !Array.isArray(c.suspects) || c.suspects.length !== SUSPECTS.length || !Array.isArray(c.rooms) || c.rooms.join() !== ROOMS.join(),
+    needsUpgrade: c => !Array.isArray(c.suspects) || c.suspects.join() !== SUSPECTS.join() || !Array.isArray(c.rooms) || c.rooms.join() !== ROOMS.join(),
     publicConfig: c => ({ minutes: Number(c.minutes) || 10 }),
     score: () => ({ score: 0, detail: '' }),
     formatAnswer: (c, a) => (a && a.s ? `${a.s} · ${a.w} · ${a.r}` : '—'),
