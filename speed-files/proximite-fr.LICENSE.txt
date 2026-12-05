@@ -1,0 +1,5 @@
+proximite-fr.txt / proximite-fr.bin : 60 000 mots français les plus fréquents (minuscules, sans accents)
+et leurs vecteurs réduits à 128 dimensions (ACP, normalisés, en entiers de -127 à 127).
+
+Source : « Explosion fastText Vectors (cbow, OSCAR Common Crawl + Wikipedia) », vecteurs du modèle
+spaCy fr_core_news_lg 3.8.0 — licence CC0 (domaine public), auteur : Explosion.

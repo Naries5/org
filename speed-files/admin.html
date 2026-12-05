@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1b1022">
+  <title>Speeds · Admin</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap">
+  <link rel="stylesheet" href="/speed-files/style.css?v=38">
+</head>
+<body class="admin">
+  <header class="hero small wide" style="background-image:url(/speed-files/img/banniere-1.jpg)">
+    <div class="hero-inner">
+      <div>
+        <div class="kicker">Admin de la speed</div>
+        <h1 id="hero-title">Speeds</h1>
+      </div>
+      <div class="hero-actions" id="hero-actions" hidden>
+        <select id="event-select" aria-label="Speed affichée" style="width:auto;font-weight:600"></select>
+        <button class="small" id="event-new">Nouvelle speed</button>
+        <a href="/speed" target="_blank" class="btn small">Page joueurs ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wide page">
+    <!-- Chargement / connexion / accès refusé -->
+    <div id="gate" class="card gate">
+      <h1>Administration des speeds</h1>
+      <p class="muted" id="gate-msg">Chargement…</p>
+      <div id="gate-actions" class="actions" style="justify-content:center"></div>
+    </div>
+
+    <!-- Première speed -->
+    <div id="first" class="card gate" hidden>
+      <h1>Nouvelle speed</h1>
+      <p class="muted">Donne un nom à ta première speed.</p>
+      <form id="first-form" style="margin-top:16px">
+        <input id="first-title" type="text" required maxlength="120" placeholder="Danganronpa — Survivor Speed">
+        <div class="actions" style="justify-content:center"><button class="accent" type="submit">Créer la speed</button></div>
+      </form>
+    </div>
+
+    <div id="panel" hidden>
+      <!-- Résumé -->
+      <section class="card status" style="justify-content:space-between;flex-wrap:wrap">
+        <div class="row" style="gap:18px">
+          <div class="f" id="fcount">F16</div>
+          <div><div class="label" id="sum-label"></div><div class="sub" id="sum-sub"></div></div>
+        </div>
+        <span class="badge" id="cast-badge"></span>
+      </section>
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="joueurs">Joueurs</button>
+        <button type="button" role="tab" data-tab="epreuves">Épreuves</button>
+        <button type="button" role="tab" data-tab="programme">Programme</button>
+        <button type="button" role="tab" data-tab="direct" class="live-tab"><span class="live-dot"></span>En direct</button>
+        <span class="tab-sep"></span>
+        <button type="button" role="tab" data-tab="reglages" title="Réglages">⚙ Réglages</button>
+      </nav>
+      <p class="error" id="err"></p>
+
+      <div class="tab" data-panel="joueurs">
+      <!-- Joueurs -->
+      <section class="card">
+        <div class="card-title" id="player-form-title">Ajouter un joueur</div>
+        <form id="player-form">
+          <div class="grid2">
+            <div><label for="p-name">Pseudo Discord</label><input id="p-name" type="text" required maxlength="60"></div>
+            <div><label for="p-char">Personnage</label><input id="p-char" type="text" list="characters" maxlength="60" autocomplete="off"></div>
+          </div>
+          <div class="grid2">
+            <div>
+              <label>Photo de profil (faite par toi)</label>
+              <div class="photo-pick">
+                <div class="portrait m" id="p-preview"><span>?</span></div>
+                <div>
+                  <input id="p-photo" type="file" accept="image/*">
+                  <div class="actions" style="margin-top:6px"><button type="button" class="small" id="p-recrop">Recadrer</button></div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <label>Image du personnage</label>
+              <div class="photo-pick">
+                <div class="portrait m" id="c-preview"><span>?</span></div>
+                <div>
+                  <div class="row" style="flex-wrap:wrap"><button type="button" class="small" id="c-search">Chercher sur AniList</button><button type="button" class="small" id="c-recrop">Recadrer</button><input id="c-photo" type="file" accept="image/*" aria-label="Ou importer une image"></div>
+                  <p class="note" id="c-note">Choisis un personnage.</p>
+                </div>
+              </div>
+              <div class="anilist" id="c-results"></div>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="primary" type="submit" id="p-submit">Ajouter le joueur</button>
+            <button type="button" id="p-cancel" hidden>Annuler</button>
+            <span style="flex:1"></span>
+            <button type="button" class="small" id="p-newcode" hidden>Nouveau code</button>
+            <button type="button" class="small danger" id="p-delete" hidden>Supprimer le joueur</button>
+          </div>
+        </form>
+      </section>
+      <section class="card">
+        <div class="card-title"><span id="players-count">Inscrits</span><button class="small" id="copy-codes">Copier tous les codes</button></div>
+        <table class="players">
+          <thead><tr><th></th><th>Joueur</th><th>Équipe</th><th>Conseil</th><th>Code</th><th class="hide-sm">Statut</th><th></th></tr></thead>
+          <tbody id="players"></tbody>
+        </table>
+      </section>
+
+      <!-- Équipes -->
+      <h2 class="section">Équipes et conseil</h2>
+      <section class="card">
+        <div class="card-title"><span>Équipes</span><span id="teams-summary" class="row" style="gap:6px;text-transform:none;letter-spacing:0"></span></div>
+        <form id="teams-form">
+          <label for="teams-names">Noms des équipes, séparés par des virgules</label>
+          <div class="row">
+            <input id="teams-names" type="text" maxlength="200" value="Équipe 1, Équipe 2">
+            <button type="submit" class="accent">Tirage au sort</button>
+          </div>
+          <p class="note">Répartit au hasard les joueurs encore en vie, à parts égales. Sert au début (2 × 8) et au swap (2 × 6). Tu peux ensuite corriger joueur par joueur dans la liste.</p>
+        </form>
+        <div class="actions" style="border-top:1px solid var(--line);padding-top:14px">
+          <button type="button" id="teams-merge">Merge : retirer les équipes</button>
+          <button type="button" id="council-reset">Nouveau conseil : retirer immunités et votes en plus</button>
+        </div>
+      </section>
+
+      </div>
+
+      <div class="tab" data-panel="direct" hidden>
+        <div class="live-grid">
+          <aside class="live-left">
+            <section class="card">
+              <div class="card-title"><span>Joueurs</span><span id="online-count" style="text-transform:none;letter-spacing:0"></span></div>
+              <div id="side-players" class="side-players"></div>
+            </section>
+          </aside>
+          <div class="live-main">
+            <section class="card">
+              <div class="tour-strip" id="tour-strip"></div>
+              <div class="now-box">
+                <div class="now-kicker">Les joueurs voient maintenant</div>
+                <div class="now-label" id="now-label"></div>
+                <p class="note" id="flow-hint"></p>
+                <div id="next-zone"></div>
+                <label class="row small" id="talk-row" style="margin:10px 0 0;color:var(--muted);gap:6px" hidden>Durée du temps de parole :
+                  <input type="number" id="talk-min" min="1" max="120" value="10" style="width:70px;padding:5px 8px" aria-label="Durée du temps de parole en minutes"> min</label>
+              </div>
+              <details class="other-steps">
+                <summary>Aller directement à une autre étape</summary>
+                <div class="steps-row" id="steps-row"></div>
+              </details>
+            </section>
+            <div id="flow-panel"></div>
+          </div>
+          <aside class="live-side">
+            <section class="card">
+              <div class="card-title"><span>Ce que voient les joueurs</span></div>
+              <select id="preview-player" aria-label="Joueur pour l’aperçu"></select>
+              <div class="preview-frame" id="preview-frame"><iframe id="preview" title="Aperçu de l’écran joueur" tabindex="-1"></iframe></div>
+              <p class="note">Aperçu en direct de l’écran du joueur choisi.</p>
+            </section>
+          </aside>
+        </div>
+      </div>
+
+      <div class="tab" data-panel="epreuves" hidden>
+        <!-- Bibliothèque : toutes les épreuves, communes à toutes les speeds -->
+        <div id="lib-list"></div>
+        <div id="lib-edit" hidden>
+          <button type="button" class="link back-link" id="lib-back">← Toutes les épreuves</button>
+          <h2 class="edit-head" id="lib-head"></h2>
+          <section class="card">
+            <form id="trial-form">
+              <div class="grid2">
+                <div><label for="t-title">Titre (vu par les joueurs)</label><input id="t-title" type="text" maxlength="120"></div>
+                <div><label for="t-type">Type d’épreuve</label><select id="t-type"></select></div>
+              </div>
+              <div id="t-fields"></div>
+            </form>
+          </section>
+          <div class="actions edit-actions">
+            <button type="button" class="accent" id="lib-save">Enregistrer</button>
+            <button type="button" id="lib-test">▶ Tester</button>
+            <span style="flex:1"></span>
+            <button type="button" class="danger" id="lib-del">Supprimer l’épreuve</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab" data-panel="programme" hidden>
+        <!-- Programme de cette speed : un tour = une ligne, avec l'épreuve choisie dans la bibliothèque -->
+        <div id="prog-list"></div>
+        <div id="prog-edit" hidden>
+          <button type="button" class="link back-link" id="prog-back">← Retour au programme</button>
+          <h2 class="edit-head" id="pe-head"></h2>
+          <section class="card">
+            <div class="grid3">
+              <div><label for="pe-label">Places (ex. F9, F16 - F15)</label><input id="pe-label" type="text" maxlength="30"></div>
+              <div><label for="pe-block">Phase</label><select id="pe-block"><option>V1</option><option>V2</option><option>Merge</option><option>FTC</option></select></div>
+              <div><label for="pe-theme">Thème</label><input id="pe-theme" type="text" maxlength="120"></div>
+            </div>
+            <div id="pe-trial-row"><label for="pe-trial">Épreuve de ce tour</label><select id="pe-trial"></select>
+              <p class="note">Les épreuves se créent et se modifient dans l’onglet Épreuves ; elles servent pour toutes les speeds.</p></div>
+            <label for="pe-notes">Notes pour toi (facultatif)</label>
+            <textarea id="pe-notes" rows="2"></textarea>
+            <p class="note">Les joueurs ne voient ni le tour ni le thème.</p>
+          </section>
+          <div id="pe-played"></div>
+          <div class="actions edit-actions">
+            <button type="button" class="accent" id="pe-save">Enregistrer</button>
+            <span style="flex:1"></span>
+            <button type="button" class="danger" id="pe-del-tour">Retirer ce tour</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab" data-panel="test" hidden>
+        <button type="button" class="link back-link" id="test-back">← Retour</button>
+        <div id="test-stage"></div>
+      </div>
+
+      <div class="tab" data-panel="reglages" hidden>
+      <!-- Réglages -->
+      <section class="card">
+        <div class="card-title">Pédantix : mots proches</div>
+        <p class="note">Pour que les mots proches s’affichent en gris (comme sur le vrai Pédantix), installe une fois le vocabulaire : 60 000 mots, environ une minute.</p>
+        <div class="row"><span id="vocab-status" class="muted">…</span><button type="button" id="vocab-install">Installer le vocabulaire</button></div>
+      </section>
+      <section class="card">
+        <form id="settings-form">
+          <div class="grid3">
+            <div><label for="s-title">Nom</label><input id="s-title" type="text" maxlength="120" required></div>
+            <div><label for="s-size">Nombre de places</label><input id="s-size" type="number" min="1" max="200" required></div>
+            <div><button type="submit" class="primary" style="width:100%">Enregistrer</button></div>
+          </div>
+          <div class="grid2">
+            <div>
+              <label for="s-start">Date de début (facultative)</label>
+              <div class="row"><input id="s-start" type="datetime-local"><button type="button" class="small" id="s-start-clear">Effacer</button></div>
+            </div>
+            <div></div>
+          </div>
+          <p class="note">Avec une date, les joueurs voient un décompte, puis « La speed va commencer incessamment sous peu » à 0. Rien ne démarre tout seul : c’est toi qui commences le tour 1 dans En direct.</p>
+          <label class="check"><input type="checkbox" id="s-reveal"> Révéler tout le cast d’un coup (sinon, révèle les joueurs un par un dans En direct, étape Cast reveal)</label>
+          <p class="note">Tant que le cast est caché, chaque joueur ne voit que son propre profil et sa propre place.</p>
+        </form>
+      </section>
+      <section class="card">
+        <div class="card-title"><span>Tests et remise à zéro</span></div>
+        <div class="reset-row">
+          <div><strong>Réinitialiser la partie</strong><p class="note">Garde les joueurs, photos, codes, épreuves et programme. Remet tout le reste à « avant le début » : tour 0, tout le monde en vie, cast caché, plus d’équipes, d’immunités ni de votes, épreuves en brouillon.</p></div>
+          <button type="button" class="danger" id="event-reset">Réinitialiser</button>
+        </div>
+        <div class="reset-row">
+          <div><strong>Dupliquer en speed de test</strong><p class="note">Crée une copie avec les mêmes joueurs (nouveaux codes), épreuves et programme, pour tester sans toucher la vraie.</p></div>
+          <button type="button" id="event-duplicate">Dupliquer</button>
+        </div>
+        <div class="reset-row">
+          <div><strong>Supprimer cette speed</strong><p class="note">Efface définitivement joueurs, épreuves, votes et réponses.</p></div>
+          <button type="button" class="danger" id="event-delete">Supprimer</button>
+        </div>
+      </section>
+      </div>
+    </div>
+  </main>
+
+  <datalist id="characters">
+    <option>Makoto Naegi</option><option>Kyoko Kirigiri</option><option>Byakuya Togami</option><option>Toko Fukawa</option>
+    <option>Aoi Asahina</option><option>Yasuhiro Hagakure</option><option>Sayaka Maizono</option><option>Leon Kuwata</option>
+    <option>Chihiro Fujisaki</option><option>Mondo Owada</option><option>Kiyotaka Ishimaru</option><option>Hifumi Yamada</option>
+    <option>Celestia Ludenberg</option><option>Sakura Ogami</option><option>Mukuro Ikusaba</option><option>Junko Enoshima</option>
+    <option>Hajime Hinata</option><option>Chiaki Nanami</option><option>Nagito Komaeda</option><option>Sonia Nevermind</option>
+    <option>Gundham Tanaka</option><option>Kazuichi Soda</option><option>Fuyuhiko Kuzuryu</option><option>Peko Pekoyama</option>
+    <option>Akane Owari</option><option>Nekomaru Nidai</option><option>Ibuki Mioda</option><option>Mikan Tsumiki</option>
+    <option>Hiyoko Saionji</option><option>Mahiru Koizumi</option><option>Teruteru Hanamura</option><option>Byakuya Twogami</option>
+    <option>Kaede Akamatsu</option><option>Shuichi Saihara</option><option>Kokichi Oma</option><option>Kaito Momota</option>
+    <option>Maki Harukawa</option><option>Himiko Yumeno</option><option>Tenko Chabashira</option><option>Angie Yonaga</option>
+    <option>Korekiyo Shinguji</option><option>Miu Iruma</option><option>K1-B0</option><option>Ryoma Hoshi</option>
+    <option>Rantaro Amami</option><option>Gonta Gokuhara</option><option>Kirumi Tojo</option><option>Tsumugi Shirogane</option>
+  </datalist>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+  <script src="/config.js"></script>
+  <script src="/speed-files/common.js?v=38"></script>
+  <script src="/speed-files/types.js?v=38"></script>
+  <script src="/speed-files/stratege.js?v=38"></script>
+  <script src="/speed-files/mastermind.js?v=38"></script>
+  <script src="/speed-files/admin.js?v=38"></script>
+  <script src="/speed-files/admin-flow.js?v=38"></script>
+  <script src="/speed-files/admin-test.js?v=38"></script>
+  <script src="/speed-files/admin-library.js?v=38"></script>
+  <script src="/speed-files/admin-programme.js?v=38"></script>
+</body>
+</html>
