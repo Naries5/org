@@ -874,3 +874,21 @@ body.no-select .panel input, body.no-select .panel textarea { -webkit-user-selec
 .ch-admin-timer { font-size: 20px; color: #ff6fb5; font-variant-numeric: tabular-nums; }
 .admin .test-panel .ch-big { background: #1b1830; color: #fff; }
 .admin .test-panel .ch-big.stop { background: #e0177c; }
+
+/* Le Détective (Cluedo) */
+.cl-timer { text-align: center; font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; margin: .25rem 0 .75rem; }
+.cl-timer.low { color: var(--danger, #c0392b); }
+.cl-hand { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
+.cl-card { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: .6rem; text-align: center; background: var(--card, #fff); }
+.cl-card-k { font-size: .75rem; color: var(--muted, #777); text-transform: uppercase; letter-spacing: .04em; }
+.cl-card-v { font-weight: 600; margin-top: .2rem; }
+.cl-sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin: .5rem 0 1rem; }
+.cl-row { display: flex; align-items: center; gap: .3rem; padding: 1px 0; }
+.cl-mark { width: 1.6rem; height: 1.6rem; padding: 0; flex: none; font-size: .85rem; line-height: 1; }
+.cl-name { flex: 1; text-align: left; padding: .2rem .4rem; font-size: .85rem; background: none; border: 1px solid transparent; }
+.cl-row.out .cl-name { text-decoration: line-through; color: var(--muted, #999); }
+.cl-row.maybe .cl-mark { color: #b7791f; }
+.cl-row.chosen .cl-name { border-color: currentColor; font-weight: 600; }
+.cl-pick { display: flex; flex-wrap: wrap; gap: .4rem; margin: .3rem 0; }
+.cl-test { margin-top: 1rem; }
+@media (max-width: 560px) { .cl-sheet { grid-template-columns: 1fr; } }

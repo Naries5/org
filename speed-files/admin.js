@@ -173,7 +173,9 @@ async function load() {
   const away = played.length ? await sb.from('speed_away').select('*').in('trial_id', played).then(r => r.error ? [] : r.data) : [];
   const chIds = trials.filter(t => t.status !== 'draft' && t.type === 'chrono').map(t => t.id);
   const ch = chIds.length ? await sb.from('speed_ch').select('*').in('trial_id', chIds).then(r => r.error ? [] : r.data) : [];
-  state = { players, trials, subs, chars, votes, library, usage, st, away, ch };
+  const clIds = trials.filter(t => t.status !== 'draft' && t.type === 'cluedo').map(t => t.id);
+  const [cl, clAns] = clIds.length ? await Promise.all(['speed_cl', 'speed_cl_answer'].map(tb => sb.from(tb).select('*').in('trial_id', clIds).then(r => r.error ? [] : r.data))) : [[], []];
+  state = { players, trials, subs, chars, votes, library, usage, st, away, ch, cl, clAns };
   // Classements publiés avant l'ajout du score et des erreurs : on les complète une fois.
   const old = trials.filter(t => t.status === 'published' && Array.isArray(t.results) && t.results.some(r => r.submitted && !('detail' in r)));
   if (old.length && !load.upgrading) {
@@ -212,6 +214,7 @@ function ranking(t) {
   const type = TYPES[t.type];
   if (type && type.team) return teamRanking(t);
   if (t.type === 'chrono') return chronoRanking(t);
+  if (t.type === 'cluedo') return cluedoRanking(t);
   const rows = (t.participants || []).map(pid => {
     const p = state.players.find(x => x.id === pid) || { id: pid, name: '(supprimé)', character: '', status: 'eliminated', photo_v: 0 };
     const s = state.subs.find(x => x.trial_id === t.id && x.player_id === pid);
@@ -259,6 +262,25 @@ function chronoRanking(t) {
   else for (const id of c.alive || []) { const p = players.find(x => x.id === id); if (p) push(p, null, 'encore en jeu'); }
   out.forEach((o, i) => { const p = players.find(x => x.id === o.id); if (p) push(p, (c.winner ? 2 : (c.alive || []).length + 1) + i,
     o.reason === 'out' ? `Retiré(e), manche ${o.round}` : `A sauté à ${(o.ms / 1000).toFixed(1).replace('.', ',')} s (manche ${o.round})`); });
+  return rows;
+}
+
+// Le Détective : 3/3 d'abord (immunisés), puis le nombre de bonnes cartes, puis la réponse la plus ancienne
+function cluedoRanking(t) {
+  const g = (state.cl || []).find(x => x.trial_id === t.id);
+  const ids = g ? Object.keys(g.hands || {}) : (t.participants || []);
+  const rows = ids.map(id => {
+    const p = state.players.find(x => x.id === id) || { id, name: '(supprimé)', character: '', status: 'eliminated', photo_v: 0 };
+    const a = (state.clAns || []).find(x => x.trial_id === t.id && x.player_id === id);
+    const sol = g ? g.solution : null;
+    const ok = a && sol ? ['s', 'w', 'r'].filter(k => a[k] === sol[k]) : [];
+    const timeMs = a && g ? Math.max(0, ts(a.updated_at) - ts(g.started_at)) : null;
+    return { player: p, team: null, submitted: !!a, answer: a ? { s: a.s, w: a.w, r: a.r } : null, score: ok.length, timeMs, mistakes: null,
+      detail: !a ? 'pas de réponse' : ok.length === 3 ? '3/3 · immunisé' : `${ok.length}/3 (${[['s', 'coupable'], ['w', 'arme'], ['r', 'lieu']].map(([k, l]) => l + (ok.includes(k) ? ' ✓' : ' ✗')).join(', ')})` };
+  });
+  rows.sort((a, b) => (b.submitted - a.submitted) || (b.score - a.score) || ((a.timeMs ?? 0) - (b.timeMs ?? 0)));
+  // Seuls les 3/3 sont 1ers (ex æquo) : ce sont eux que « Immuniser les gagnants » protège
+  rows.forEach((r, i) => { r.rank = !r.submitted ? null : r.score === 3 ? 1 : Math.max(2, i + 1); r.of = rows.length; });
   return rows;
 }
 

@@ -127,6 +127,7 @@ const DR_PLAN = [
   { tour: 'F10', type: 'stratege', title: 'Le Stratège Ultime', config: {} },
   { tour: 'F9', type: 'pedantix', title: 'Le ??? Ultime', config: null },          // texte collé par Naries : on ne le crée pas ici
   { tour: 'F8', type: 'grille_mots', title: 'L’Encyclopédiste Ultime', config: {} },
+  { tour: 'F7', type: 'cluedo', title: 'Le Détective Ultime', config: {} },
   { tour: 'F6', type: 'chrono', title: 'Le maître du temps Ultime', config: {} },
   { tour: 'F3', type: 'mastermind', title: 'Le Mastermind', config: {} },
 ];

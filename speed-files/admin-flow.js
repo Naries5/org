@@ -255,6 +255,7 @@ function flowTrial() {
   if (vt) out.push(videoCard(vt));
   if (current && TYPES[current.type] && TYPES[current.type].team && current.status === 'live') out.push(stCard(current));
   if (current && current.type === 'chrono' && current.status === 'live') out.push(chCard(current));
+  if (current && current.type === 'cluedo' && current.status === 'live') out.push(clCard(current));
   if (current) out.push(trialCard(current, { live: true }));
   // Choix manuel d'une épreuve seulement si aucune n'est prévue pour ce tour dans le Programme
   if (!live && drafts.length && !(pt && pt.status === 'draft') && !current) {
@@ -342,6 +343,31 @@ function chCard(t) {
         h('button', { onclick: () => go('skip', `Passer le tour de ${name(cur)} ?`) }, `Passer le tour de ${name(cur)}`),
         h('button', { class: 'danger', onclick: () => go('out', `Retirer ${name(cur)} de l’épreuve ?`) }, `Retirer ${name(cur)}`))],
     (c.out || []).length ? h('p', { class: 'small muted' }, 'Éliminés : ' + c.out.map(o => `${name(o.id)}${o.ms ? ' (' + (o.ms / 1000).toFixed(1).replace('.', ',') + ' s)' : ''}`).join(', ')) : null);
+}
+
+// Le Détective en direct : distribuer les cartes, voir la solution, les mains et les réponses
+function clCard(t) {
+  const g = (state.cl || []).find(x => x.trial_id === t.id);
+  const name = id => (state.players.find(p => p.id === id) || {}).name || '?';
+  const go = (action, msg) => act(() => must(sb.rpc('speed_cl_admin', { p_trial: t.id, p_action: action })), msg);
+  if (!g) return h('section', { class: 'card' }, h('div', { class: 'card-title' }, 'Le Détective'),
+    h('p', { class: 'muted' }, `Quand les joueurs ont ouvert l’épreuve, distribue les cartes : le meurtre est tiré au hasard et l’enquête dure ${Number((t.config || {}).minutes) || 10} minutes.`),
+    h('div', { class: 'actions' }, h('button', { class: 'accent', onclick: () => go('start') }, '🃏 Distribuer les cartes')));
+  const ends = ts(g.ends_at), sol = g.solution || {};
+  const left = h('strong', {});
+  const paint = () => { const l = ends - Date.now(); left.textContent = l > 0 ? formatLeft(l) : 'temps écoulé'; };
+  paint(); { const iv = setInterval(() => { if (!left.isConnected) return clearInterval(iv); paint(); }, 1000); }
+  const ans = (state.clAns || []).filter(a => a.trial_id === t.id);
+  return h('section', { class: 'card' }, h('div', { class: 'card-title' }, 'Le Détective · enquête'),
+    h('p', {}, 'Temps restant : ', left, ` · ${ans.length} / ${Object.keys(g.hands || {}).length} réponses`),
+    h('p', {}, h('strong', {}, 'Solution (toi seul la vois) : '), `${sol.s} · ${sol.w} · ${sol.r}`),
+    h('table', { class: 'small' }, h('thead', {}, h('tr', {}, h('th', {}, 'Joueur'), h('th', {}, 'Ses cartes'), h('th', {}, 'Sa réponse'))),
+      h('tbody', {}, Object.entries(g.hands || {}).map(([id, c]) => {
+        const a = ans.find(x => x.player_id === id);
+        const n = a ? ['s', 'w', 'r'].filter(k => a[k] === sol[k]).length : 0;
+        return h('tr', {}, h('td', {}, name(id)), h('td', {}, `${c.s} · ${c.w} · ${c.r}`), h('td', {}, a ? `${a.s} · ${a.w} · ${a.r} (${n}/3)` : '—'));
+      }))),
+    ends > Date.now() ? h('div', { class: 'actions' }, h('button', { onclick: () => go('stop', 'Arrêter l’enquête maintenant ? Les réponses ne pourront plus changer.') }, 'Arrêter l’enquête')) : null);
 }
 
 function flowImmunity() {
