@@ -132,7 +132,7 @@
         }
         if (r.ok) { box.replaceChildren(h('div', { class: 'st-end' }, h('div', { class: 'st-big' }, '🎉 Bonne réponse !'), h('p', { class: 'muted' }, 'Ton temps est enregistré.'))); return; }
         wrong = r.wrong || wrong;
-        msg.textContent = `Mauvaise réponse${lockUntil > Date.now() ? ` : attends ${Math.ceil((lockUntil - Date.now()) / 1000)} s` : ''}.`; msg.className = 'wg-msg ko';
+        msg.textContent = `Mauvaise réponse${lockUntil > Date.now() ? ` : attends ${Math.ceil((lockUntil - Date.now()) / 1000)} s` : ', réessaie'} (${wrong} erreur${wrong > 1 ? 's' : ''}).`; msg.className = 'wg-msg ko';
       } catch (e) { msg.textContent = e.message; msg.className = 'wg-msg ko'; }
       paint();
     };
@@ -146,8 +146,7 @@
     }, 300);
     box.append(legend(), board,
       h('div', { class: 'stage-label' }, 'Ta réponse'), slots, pal,
-      h('div', { class: 'actions', style: 'justify-content:center' }, btn), msg,
-      h('div', { class: 'actions', style: 'justify-content:center' }, h('button', { class: 'link', onclick: () => { if (confirm('Abandonner ? Tu seras classé(e) après ceux qui ont trouvé.')) submit({ code: null, wrong }); } }, 'Abandonner')));
+      h('div', { class: 'actions', style: 'justify-content:center' }, btn), msg);
     paint();
   }
 
@@ -159,20 +158,21 @@
       { key: 'length', label: 'Nombre de pions dans le code', kind: 'select', options: [['8', '8'], ['10', '10'], ['6', '6'], ['5', '5'], ['4', '4']] },
       { key: 'colors', label: 'Nombre de couleurs possibles', kind: 'select', options: [['5', '5'], ['4', '4'], ['6', '6'], ['8', '8'], ['10', '10']] },
       { key: 'repeats', label: 'Une couleur peut revenir plusieurs fois (toujours le cas s’il y a plus de pions que de couleurs)', kind: 'check', value: true },
-      { key: 'lock_s', label: 'Attente après une mauvaise réponse', kind: 'select', options: [['30', '30 secondes'], ['15', '15 secondes'], ['60', '1 minute'], ['0', 'aucune']] },
+      { key: 'lock_s', label: 'Attente après une mauvaise réponse', kind: 'select', options: [['0', 'aucune'], ['15', '15 secondes'], ['30', '30 secondes'], ['60', '1 minute']] },
       { key: 'gen', label: '', kind: 'hidden' },
     ],
     prepare(c) {
       let g = null; try { g = c.gen ? JSON.parse(c.gen) : null; } catch { g = null; }
       // Anciennes grilles (10 pions, sans difficulté) : passées à 8 pions, difficulté moyenne
       if (!c.difficulty) { c.difficulty = 'moyen'; if (!c.length || String(c.length) === '10') c.length = '8'; }
+      c.lock_s = '0';   // Danganronpa : pas d'attente entre deux essais
       const L = Number(c.length) || 8, C = Number(c.colors) || 5, rep = L > C || !!c.repeats, diff = c.difficulty;
       if (!g || g.secret.length !== L || g.colors !== C || !!g.repeats !== rep || g.diff !== diff) g = { ...withExtras(generate(L, C, rep), L, C, diff), colors: C, repeats: rep, diff };
       c.secret = g.secret; c.attempts = g.attempts; c.colors_n = C; c.repeats = rep; c.gen = JSON.stringify(g);
     },
     validate: c => (!c.secret ? 'Clique sur « Générer une grille ».' : null),
     // Grilles faites avant le choix du nombre de couleurs : refaites en 10 pions / 5 couleurs
-    needsUpgrade: c => !!c.secret && (!c.colors_n || !c.difficulty),
+    needsUpgrade: c => !!c.secret && (!c.colors_n || !c.difficulty || String(c.lock_s || '0') !== '0'),
     publicConfig: c => ({ length: c.secret.length, colors: c.colors_n || 10, repeats: !!c.repeats, attempts: c.attempts, lock_s: Number(c.lock_s) || 0 }),
     score(c, answer) {
       const ok = answer && Array.isArray(answer.code) && answer.code.join() === (c.secret || []).join();
