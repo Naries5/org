@@ -18,8 +18,11 @@ async function fetchLib(id) {
   const type = TYPES[l.type];
   if (type && type.needsUpgrade && type.needsUpgrade(l.config || {})) {
     const config = { ...l.config }; await type.prepare(config);
-    await must(sb.from('speed_library').update({ config }).eq('id', id));
-    l.config = config;
+    const public_config = { ...type.publicConfig(config), rules: config.rules || '', video: config.video || '' };
+    await must(sb.from('speed_library').update({ config, public_config }).eq('id', id));
+    l.config = config; l.public_config = public_config;
+    // Les copies pas encore lancées suivent
+    await Promise.all(state.usage.filter(u => u.library_id === id && u.status === 'draft').map(u => must(sb.from('speed_trials').update({ config, public_config }).eq('id', u.id))));
   }
   return l;
 }

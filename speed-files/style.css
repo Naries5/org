@@ -785,8 +785,8 @@ button.shield.on { filter: none; opacity: 1; }
 .ml-words { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
 .ml-words .done { text-decoration: line-through; color: #9a94a8; }
 /* Memory */
-.mem-board { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: min(100%, 600px); }
-.mem-card { aspect-ratio: 1; font-size: 38px; border-radius: 12px; background: #1b1830; color: #fff; padding: 0; }
+.mem-board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; width: min(100%, 640px); }
+.mem-card { aspect-ratio: 1; font-size: 30px; border-radius: 12px; background: #1b1830; color: #fff; padding: 0; }
 .mem-card.up { background: #faf8f3; border: 2px solid #e4dfd3; }
 .mem-card.ok { background: #d8f2e1; border-color: #2ea05a; }
 /* Admin */
@@ -804,3 +804,21 @@ button.shield.on { filter: none; opacity: 1; }
 .admin .test-panel .st-slot { background: #fff; color: #9a94a8; border: 2px dashed #c9c2b3; }
 @media (max-width: 860px) { .st-main { grid-template-columns: 1fr; } }
 .st .stage-label { color: #1b1830; font-weight: 700; }
+/* Mot mystère façon Motus */
+.mt { display: flex; flex-direction: column; align-items: center; }
+.mt-grid { display: grid; width: min(100%, 380px); border: 2px solid #c9c2b3; background: #24505f; }
+.mt-c { aspect-ratio: 1; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.55); }
+.mt-c i { font-style: normal; font-weight: 800; font-size: 26px; color: #dbe7ec; width: 84%; height: 84%; display: grid; place-items: center; }
+.mt-c.ok i { background: #c4504d; color: #fff; border-radius: 6px; }
+.mt-c.mis i { background: #e0b84f; color: #fff; border-radius: 50%; }
+.mt-c.cur i { color: #fff; }
+.mt-c.hint i { color: #8fb3c0; }
+.mt-kb { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; width: min(100%, 520px); }
+.mt-kr { display: flex; gap: 5px; justify-content: center; }
+.mt-k { flex: 1; max-width: 46px; padding: 12px 0; border-radius: 8px; background: #fff; color: #24505f; font-weight: 800; border: 1px solid #d9d4c7; box-shadow: 0 2px 0 #c9c2b3; }
+.mt-k.wide { max-width: 72px; flex: 1.6; }
+.mt-k.ok { background: #c4504d; color: #fff; border-color: #c4504d; }
+.mt-k.mis { background: #e0b84f; color: #4a3500; border-color: #e0b84f; }
+.mt-k.no { background: #a7b4ba; color: #6d7d84; border-color: #a7b4ba; }
+.admin .test-panel .mt-k { background: #fff; color: #24505f; }
+.admin .test-panel .mt-k.ok { background: #c4504d; color: #fff; } .admin .test-panel .mt-k.mis { background: #e0b84f; color: #4a3500; } .admin .test-panel .mt-k.no { background: #a7b4ba; color: #6d7d84; }

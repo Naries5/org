@@ -186,7 +186,8 @@ async function load() {
       for (const t of stale) {
         const config = { ...(t.config || {}) };
         await TYPES[t.type].prepare(config);
-        await must(sb.from('speed_trials').update({ config }).eq('id', t.id));
+        const public_config = { ...TYPES[t.type].publicConfig(config), rules: config.rules || '', video: config.video || '' };
+        await must(sb.from('speed_trials').update({ config, public_config }).eq('id', t.id));
       }
     } catch (e) { showErr(e); }
     finally { load.upgrading = false; }

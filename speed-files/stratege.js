@@ -5,9 +5,9 @@
   const STATIONS = [
     { key: 'fil', name: 'Le Fil', icon: '〰️', desc: 'Relie les numéros dans l’ordre en passant par toutes les cases, sans traverser les murs. 4 grilles.' },
     { key: 'sudoku', name: 'Sudoku', icon: '🔢', desc: 'Chaque ligne, colonne et carré contient 1 à 9 une seule fois. 2 grilles.' },
-    { key: 'mot', name: 'Mot mystère', icon: '🟩', desc: 'Trouve le mot en 6 essais : vert = bien placée, jaune = mal placée, gris = absente. Raté ? Mot suivant. Il faut en trouver 3.' },
+    { key: 'mot', name: 'Mot mystère', icon: '🟩', desc: 'Façon Motus : la première lettre est donnée, carré rouge = bien placée, rond jaune = mal placée. 6 essais par mot ; raté ? mot suivant. Il faut en trouver 3.' },
     { key: 'meles', name: 'Mots mêlés', icon: '🔤', desc: 'Retrouve tous les mots de la liste dans la grille, dans tous les sens. 1 grille.' },
-    { key: 'memory', name: 'Memory', icon: '🃏', desc: 'Retourne les cartes deux par deux et retrouve les 15 paires. 1 plateau.' },
+    { key: 'memory', name: 'Memory', icon: '🃏', desc: 'Retourne les cartes deux par deux et retrouve les 24 paires. 1 plateau.' },
   ];
   const ST = Object.fromEntries(STATIONS.map(s => [s.key, s]));
   const rnd = n => Math.floor(Math.random() * n);
@@ -85,8 +85,8 @@
     }
     throw new Error('Impossible de placer tous les mots mêlés : moins de mots ou plus courts.');
   }
-  const MEMO_SYMBOLS = ['🐻', '🔪', '🎲', '🍩', '🎹', '📷', '🔬', '🎮', '🍙', '⚾', '🧪', '📚', '🗡️', '👑', '🌸', '🎤', '🧸', '💊', '🎨', '🔮'];
-  const genMemory = () => ({ cards: shuffle([...shuffle(MEMO_SYMBOLS).slice(0, 15)].flatMap(s => [s, s])) });
+  const MEMO_SYMBOLS = ['🐻', '🔪', '🎲', '🍩', '🎹', '📷', '🔬', '🎮', '🍙', '⚾', '🧪', '📚', '🗡️', '👑', '🌸', '🎤', '🧸', '💊', '🎨', '🔮', '🍀', '🎻', '🧩', '🕯️', '🦋', '🍓', '🎯', '🪐', '🐙', '🍄'];
+  const genMemory = () => ({ cards: shuffle([...shuffle(MEMO_SYMBOLS).slice(0, 24)].flatMap(s => [s, s])) });
 
   // Coffre : 5 indices vrais, aucun suffisant seul, tous nécessaires, une seule solution ensemble
   const perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
@@ -136,11 +136,11 @@
     const st = g.stations || {};
     const out = {
       fil: st.fil && st.fil.grids.length >= 4 ? st.fil : { grids: [genFil(5, 6, 3), genFil(6, 7, 5), genFil(6, 6, 6), genFil(7, 8, 7)] },
-      sudoku: st.sudoku || (() => { const a = genSudoku(34), b = genSudoku(32); return { puzzles: [a.puzzle, b.puzzle], solutions: [a.solution, b.solution] }; })(),
+      sudoku: st.sudoku && st.sudoku.easy ? st.sudoku : (() => { const a = genSudoku(40), b = genSudoku(37); return { puzzles: [a.puzzle, b.puzzle], solutions: [a.solution, b.solution], easy: true }; })(),
       // Réserve de mots : un mot raté passe au suivant ; il faut en trouver 3
       mot: st.mot && (motWords.length ? motWords.join() === st.mot.words.join() : st.mot.words.length >= 8) ? st.mot : { words: motWords.length ? motWords : await randomWords(12), tries: 6, need: 3 },
       meles: st.meles && melesWords.join() === st.meles.words.join() ? st.meles : genMeles(melesWords, 11),
-      memory: st.memory && st.memory.cards.length >= 30 ? st.memory : genMemory(),
+      memory: st.memory && st.memory.cards.length >= 48 ? st.memory : genMemory(),
     };
     const chest = g.chest && g.chest.symbols.join() === symbols.join() ? g.chest : genChest(symbols);
     return { stations: out, chest };
@@ -159,9 +159,9 @@
       let path = [], solved = false;
       const cells = [...Array(N).keys()].map(i => h('div', { class: 'fil-cell', 'data-i': String(i) }, nums[i] ? h('b', {}, String(nums[i])) : ''));
       cells.forEach((el, i) => { for (const [a, b] of g.walls || []) { const lo = Math.min(a, b), hi = Math.max(a, b); if (lo === i && hi === i + 1) el.classList.add('wr'); if (lo === i && hi === i + n) el.classList.add('wb'); } });
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', `0 0 ${n} ${n}`); svg.classList.add('fil-svg');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', `0 0 ${n} ${n}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.classList.add('fil-svg');
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline'); svg.append(line);
-      const board = h('div', { class: 'fil-board', style: `grid-template-columns:repeat(${n},1fr)` }, cells, svg);
+      const board = h('div', { class: 'fil-board', style: `grid-template-columns:repeat(${n},1fr);grid-template-rows:repeat(${n},1fr)` }, cells, svg);
       const nextNum = () => path.filter(i => nums[i]).length + 1;
       const paint = () => {
         line.setAttribute('points', path.map(i => `${i % n + 0.5},${Math.floor(i / n) + 0.5}`).join(' '));
@@ -225,41 +225,80 @@
     return box;
   }
 
+  // Mot mystère façon Motus : première lettre donnée, carré rouge = bien placée, rond jaune = mal placée, clavier à l'écran
+  const KB = ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'];
   function motStation(cfg, done, api) {
-    const lens = cfg.lens || [], tries = cfg.tries || 6, need = Math.min(cfg.need || 3, lens.length);
+    const lens = cfg.lens || [], firsts = cfg.first || [], tries = cfg.tries || 6, need = Math.min(cfg.need || 3, lens.length);
     let wi = 0; const found = [];
-    const box = h('div', { class: 'st-puzzle' });
+    const box = h('div', { class: 'st-puzzle mt' });
+    let onKey = null;
     const draw = () => {
-      const L = lens[wi]; let rows = [], locked = false;
-      const grid = h('div', { class: 'mm-grid' });
-      const msg = h('div', { class: 'wg-msg' }, '\u00a0');
-      const input = h('input', { type: 'text', class: 'wg-input', maxlength: String(L), placeholder: `${L} lettres puis Entrée`, autocomplete: 'off', spellcheck: 'false' });
-      const paint = () => grid.replaceChildren(...[...Array(tries).keys()].map(r => h('div', { class: 'mm-row', style: `grid-template-columns:repeat(${L},1fr)` },
-        [...Array(L).keys()].map(k => { const row = rows[r]; return h('span', { class: 'mm-cell ' + (row ? 'c-' + row.c[k] : '') }, row ? row.g[k].toUpperCase() : ''); }))));
-      // Mot suivant de la réserve (on repasse sur les mots ratés si elle est épuisée)
+      const L = lens[wi], first = (firsts[wi] || '').toUpperCase();
+      let rows = [], cur = first, locked = false;
+      const known = Array(L).fill(null); if (first) known[0] = first;
+      const keyState = {};
+      const grid = h('div', { class: 'mt-grid', style: `grid-template-columns:repeat(${L},1fr)` });
+      const msg = h('div', { class: 'wg-msg' }, ' ');
+      const keys = {};
+      const kb = h('div', { class: 'mt-kb' }, KB.map((r, ri) => h('div', { class: 'mt-kr' },
+        ri === 2 ? h('button', { type: 'button', class: 'mt-k wide', onclick: () => press('Backspace') }, '⌫') : null,
+        [...r].map(ch => (keys[ch] = h('button', { type: 'button', class: 'mt-k', onclick: () => press(ch) }, ch))),
+        ri === 2 ? h('button', { type: 'button', class: 'mt-k wide enter', onclick: () => press('Enter') }, '↵') : null)));
+      const paint = () => {
+        const cellsOut = [];
+        for (let r = 0; r < tries; r++) {
+          const row = rows[r];
+          for (let k = 0; k < L; k++) {
+            if (row) cellsOut.push(h('span', { class: 'mt-c ' + (row.c[k] === 'v' ? 'ok' : row.c[k] === 'j' ? 'mis' : 'no') }, h('i', {}, row.g[k].toUpperCase())));
+            else if (r === rows.length) {
+              const ch = cur[k];
+              cellsOut.push(h('span', { class: 'mt-c cur' + (ch ? '' : ' hint') }, h('i', {}, ch || (known[k] || '·'))));
+            } else cellsOut.push(h('span', { class: 'mt-c' }, h('i', {}, '')));
+          }
+        }
+        grid.replaceChildren(...cellsOut);
+        for (const ch of Object.keys(keys)) keys[ch].className = 'mt-k ' + (keyState[ch] || '');
+      };
       const next = () => { wi = (wi + 1) % lens.length; draw(); };
-      const go = async () => {
-        if (locked) return;
-        const g = plain(input.value);
+      const submitGuess = async () => {
+        const g = plain(cur);
         if (g.length !== L) return (msg.textContent = `Il faut ${L} lettres.`);
+        if (first && g[0] !== first.toLowerCase()) return (msg.textContent = `Le mot commence par ${first}.`);
         if (window.SPEED_DICT.set && !window.SPEED_DICT.set.has(g)) return (msg.textContent = `${g.toUpperCase()} : pas dans le dictionnaire.`);
         locked = true;
         try {
           const c = await api.guess(wi, g);
-          rows.push({ g, c }); input.value = ''; msg.textContent = '\u00a0'; paint();
+          rows.push({ g, c }); msg.textContent = ' ';
+          [...g.toUpperCase()].forEach((ch, k) => {
+            const rank = { ok: 3, mis: 2, no: 1 }, st = c[k] === 'v' ? 'ok' : c[k] === 'j' ? 'mis' : 'no';
+            if (!keyState[ch] || rank[st] > rank[keyState[ch]]) keyState[ch] = st;
+            if (c[k] === 'v') known[k] = ch;
+          });
+          cur = first;
+          paint();
           if (c === 'v'.repeat(L)) {
             if (!found.includes(g)) found.push(g);
             msg.textContent = 'Trouvé !';
-            return setTimeout(() => { found.length >= need ? done({ words: found }) : next(); }, 800);
+            return setTimeout(() => { found.length >= need ? done({ words: found }) : next(); }, 900);
           }
           if (rows.length >= tries) { msg.textContent = 'Raté ! Nouveau mot…'; return setTimeout(next, 1500); }
         } catch (e) { msg.textContent = e.message; }
         locked = false;
       };
-      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-      box.replaceChildren(h('div', { class: 'st-status' }, `Mots trouvés : ${found.length} / ${need}`), grid, input, msg);
-      paint(); setTimeout(() => input.focus(), 50);
+      const press = k => {
+        if (locked) return;
+        if (k === 'Enter') return submitGuess();
+        if (k === 'Backspace') { if (cur.length > (first ? 1 : 0)) cur = cur.slice(0, -1); return paint(); }
+        const ch = plain(k).toUpperCase();
+        if (ch.length === 1 && cur.length < L) { cur += ch; paint(); }
+      };
+      onKey = e => { if (!box.isConnected || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+        if (e.key === 'Enter' || e.key === 'Backspace' || /^[a-zA-ZÀ-ÿ]$/.test(e.key)) { e.preventDefault(); press(e.key); } };
+      box.replaceChildren(h('div', { class: 'st-status' }, `Mots trouvés : ${found.length} / ${need}`), grid, msg, kb);
+      paint();
     };
+    document.addEventListener('keydown', e => onKey && onKey(e));
     window.SPEED_DICT.load().catch(() => {});
     draw();
     return box;
@@ -499,13 +538,13 @@
     },
     validate(c) { if (!c.stations || !c.chest) return 'Grilles manquantes : clique sur « Générer les grilles ».'; },
     // Épreuves générées avant : 4 grilles du Fil, réserve de mots, memory de 15 paires
-    needsUpgrade: c => !!(c.stations && (c.stations.fil.grids.length < 4 || c.stations.mot.words.length < 6 || c.stations.memory.cards.length < 30)),
+    needsUpgrade: c => !!(c.stations && (c.stations.fil.grids.length < 4 || c.stations.mot.words.length < 6 || c.stations.memory.cards.length < 48 || !c.stations.sudoku.easy)),
     publicConfig: c => ({
       minutes: Number(c.minutes) || 20, lock_s: Number(c.lock_s) || 10, bonus_s: Number(c.bonus_s) || 0,
       stations: {
         fil: { grids: c.stations.fil.grids.map(g => ({ n: g.n, nums: g.nums, walls: g.walls })) },
         sudoku: { puzzles: c.stations.sudoku.puzzles },
-        mot: { lens: c.stations.mot.words.map(w => w.length), tries: c.stations.mot.tries || 6, need: c.stations.mot.need || 3 },
+        mot: { lens: c.stations.mot.words.map(w => w.length), first: c.stations.mot.words.map(w => w[0]), tries: c.stations.mot.tries || 6, need: c.stations.mot.need || 3 },
         meles: { n: c.stations.meles.n, grid: c.stations.meles.grid, words: c.stations.meles.words },
         memory: { cards: c.stations.memory.cards },
       },
