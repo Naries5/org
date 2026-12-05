@@ -6,7 +6,7 @@
     { key: 'fil', name: 'Le Fil', icon: '〰️', desc: 'Relie les numéros dans l’ordre en passant par toutes les cases, sans traverser les murs. 4 grilles.' },
     { key: 'sudoku', name: 'Sudoku', icon: '🔢', desc: 'Chaque ligne, colonne et carré contient 1 à 9 une seule fois. 2 grilles.' },
     { key: 'mot', name: 'Mot mystère', icon: '🟩', desc: 'Façon Motus : la première lettre est donnée, carré rouge = bien placée, rond jaune = mal placée. 6 essais par mot ; raté ? mot suivant. Il faut en trouver 3.' },
-    { key: 'meles', name: 'Mots mêlés', icon: '🔤', desc: 'Retrouve tous les mots de la liste dans la grille, dans tous les sens. 1 grille.' },
+    { key: 'meles', name: 'Mots mêlés', icon: '🔤', desc: 'Retrouve tous les mots de la liste dans la grille (quelques-uns à l’envers). 2 grilles.' },
     { key: 'memory', name: 'Memory', icon: '🃏', desc: 'Retourne les cartes deux par deux et retrouve les 24 paires. 1 plateau.' },
   ];
   const ST = Object.fromEntries(STATIONS.map(s => [s.key, s]));
@@ -65,23 +65,36 @@
   }
   // Mots mêlés : 8 directions, endroit ou envers ; le reste en lettres au hasard
   const LETTERS = 'EEEEEEEAAAAAIIIIISSSSSNNNNRRRRTTTTOOOOLLLUUUDDCCMMPGBVHF';
-  function genMeles(words, n) {
-    const dirs = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
-    for (let attempt = 0; attempt < 200; attempt++) {
-      const g = Array(n * n).fill(''), pos = [];
+  // Mots mêlés : surtout à l'endroit (au plus 2 mots à l'envers par grille) ; chaque mot n'apparaît qu'une fois dans la grille
+  const DIR_FWD = [[0, 1], [1, 0], [1, 1], [-1, 1]], DIR_REV = [[0, -1], [-1, 0], [-1, -1], [1, -1]];
+  function countIn(g, n, w) {
+    let k = 0;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) for (const [dr, dc] of [...DIR_FWD, ...DIR_REV]) {
       let ok = true;
-      for (const w of [...words].sort((a, b) => b.length - a.length)) {
+      for (let i = 0; i < w.length && ok; i++) { const rr = r + dr * i, cc = c + dc * i; ok = rr >= 0 && rr < n && cc >= 0 && cc < n && g[rr * n + cc] === w[i]; }
+      if (ok) k++;
+    }
+    return k;
+  }
+  function genMeles(words, n) {
+    for (let attempt = 0; attempt < 300; attempt++) {
+      const g = Array(n * n).fill(''), pos = [];
+      let ok = true, reversed = 0;
+      for (const w of shuffle([...words]).sort((a, b) => b.length - a.length)) {
         let placed = false;
         for (let k = 0; k < 400 && !placed; k++) {
-          const [dr, dc] = dirs[rnd(8)], r0 = rnd(n), c0 = rnd(n), r1 = r0 + dr * (w.length - 1), c1 = c0 + dc * (w.length - 1);
+          const useRev = reversed < 2 && Math.random() < 0.2;
+          const [dr, dc] = (useRev ? DIR_REV : DIR_FWD)[rnd(4)], r0 = rnd(n), c0 = rnd(n), r1 = r0 + dr * (w.length - 1), c1 = c0 + dc * (w.length - 1);
           if (r1 < 0 || r1 >= n || c1 < 0 || c1 >= n) continue;
           const cells = [...w].map((_, i) => (r0 + dr * i) * n + c0 + dc * i);
-          if (cells.every((ci, i) => !g[ci] || g[ci] === w[i])) { cells.forEach((ci, i) => { g[ci] = w[i]; }); pos.push({ w, cells }); placed = true; }
+          if (cells.every((ci, i) => !g[ci] || g[ci] === w[i])) { cells.forEach((ci, i) => { g[ci] = w[i]; }); pos.push({ w, cells }); placed = true; if (useRev) reversed++; }
         }
         if (!placed) { ok = false; break; }
       }
       if (!ok) continue;
-      return { n, grid: g.map(x => x || LETTERS[rnd(LETTERS.length)]).join(''), words: [...words], pos };
+      const grid = g.map(x => x || LETTERS[rnd(LETTERS.length)]).join('');
+      if (words.some(w => countIn(grid, n, w) !== 1)) continue;   // pas de doublon créé par les lettres au hasard
+      return { n, grid, words: [...words], pos };
     }
     throw new Error('Impossible de placer tous les mots mêlés : moins de mots ou plus courts.');
   }
@@ -126,15 +139,17 @@
     return shuffle(list).slice(0, k);
   }
   const DEFAULT_MELES = 'MONOKUMA, VERITE, DESESPOIR, PROCES, COUPABLE, INDICE, ACADEMIE, ULTIME, VOTE, ENQUETE';
+  const DEFAULT_MELES2 = 'MONOMI, TALENT, MOBILE, EXECUTION, VICTIME, TEMOIN, ALIBI, MOTIF, PREUVE, SUSPECT';
   async function generateAll(c, old) {
     const g = old || {};
     const motWords = String(c.mot_words || '').split(/[,;\s]+/).map(plain).filter(Boolean);
     // Un mot caché dans un autre (ESPOIR dans DESESPOIR, à l'endroit ou à l'envers) prête à confusion : on garde le plus long
+    const melesList = (txt, def) => { const all = [...new Set(String(txt || def).split(/[,;]+/).map(w => plain(w).toUpperCase()).filter(Boolean))];
+      return all.filter(w => !all.some(o => o !== w && (o.includes(w) || o.includes([...w].reverse().join(''))))); };
     // Ancienne liste par défaut : ESPOIR (contenu dans DESESPOIR) devient VERITE
     if (/\bESPOIR\b/i.test(c.meles_words || '') && /DESESPOIR/i.test(c.meles_words || '') && !/VERITE|VÉRITÉ/i.test(c.meles_words || '')) c.meles_words = c.meles_words.replace(/\bESPOIR\b/i, 'VERITE');
-    const melesAll = [...new Set(String(c.meles_words || DEFAULT_MELES).split(/[,;]+/).map(w => plain(w).toUpperCase()).filter(Boolean))];
-    const rev = w => [...w].reverse().join('');
-    const melesWords = melesAll.filter(w => !melesAll.some(o => o !== w && (o.includes(w) || o.includes(rev(w)))));
+    const lists = [melesList(c.meles_words, DEFAULT_MELES), melesList(c.meles_words2, DEFAULT_MELES2)];
+    const sameLists = m => m && m.grids && m.grids.length === 2 && m.grids.every((gr, i) => gr.words.join() === lists[i].join());
     const symbols = String(c.symbols || '🔥 🌊 🗿 🌙 ⚡').trim().split(/\s+/).filter(Boolean);
     if (symbols.length !== 5) throw new Error('Il faut exactement 5 symboles pour le coffre, séparés par des espaces.');
     if (motWords.length && motWords.length < 6) throw new Error('Mot mystère : donne au moins 6 mots (ou laisse vide pour 12 mots au hasard).');
@@ -144,7 +159,7 @@
       sudoku: st.sudoku && st.sudoku.easy ? st.sudoku : (() => { const a = genSudoku(40), b = genSudoku(37); return { puzzles: [a.puzzle, b.puzzle], solutions: [a.solution, b.solution], easy: true }; })(),
       // Réserve de mots : un mot raté passe au suivant ; il faut en trouver 3
       mot: st.mot && (motWords.length ? motWords.join() === st.mot.words.join() : st.mot.words.length >= 8) ? st.mot : { words: motWords.length ? motWords : await randomWords(12), tries: 6, need: 3 },
-      meles: st.meles && melesWords.join() === st.meles.words.join() ? st.meles : genMeles(melesWords, 11),
+      meles: sameLists(st.meles) ? st.meles : { grids: lists.map(l => genMeles(l, 12)) },
       memory: st.memory && st.memory.cards.length >= 48 ? st.memory : genMemory(),
     };
     const chest = g.chest && g.chest.symbols.join() === symbols.join() ? g.chest : genChest(symbols);
@@ -311,33 +326,39 @@
   }
 
   function melesStation(cfg, done) {
-    const n = cfg.n, grid = cfg.grid || '', words = cfg.words || [];
-    const found = new Set(), foundCells = new Set();
+    const grids = cfg.grids || [cfg]; let gi = 0;
     const box = h('div', { class: 'st-puzzle' });
-    const cells = [...grid].map((L, i) => h('div', { class: 'ml-cell', 'data-i': String(i) }, L));
-    const list = h('div', { class: 'ml-words' });
-    const board = h('div', { class: 'ml-board', style: `grid-template-columns:repeat(${n},1fr)` }, cells);
-    const paintList = () => list.replaceChildren(...words.map(w => h('span', { class: found.has(w) ? 'done' : '' }, w)));
-    let start = null, sel = [];
-    const line = (a, b) => {
-      const r0 = Math.floor(a / n), c0 = a % n, r1 = Math.floor(b / n), c1 = b % n, dr = Math.sign(r1 - r0), dc = Math.sign(c1 - c0);
-      const len = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0));
-      if (!(r0 === r1 || c0 === c1 || Math.abs(r1 - r0) === Math.abs(c1 - c0))) return null;
-      return [...Array(len + 1).keys()].map(k => (r0 + dr * k) * n + c0 + dc * k);
+    const draw = () => {
+      const { n, grid, words } = grids[gi];
+      const found = new Set(), foundCells = new Set();
+      const cells = [...grid].map((L, i) => h('div', { class: 'ml-cell', 'data-i': String(i) }, L));
+      const list = h('div', { class: 'ml-words' });
+      const board = h('div', { class: 'ml-board', style: `grid-template-columns:repeat(${n},1fr)` }, cells);
+      const paintList = () => list.replaceChildren(...words.map(w => h('span', { class: found.has(w) ? 'done' : '' }, w)));
+      let start = null, sel = [], solved = false;
+      const line = (a, b) => {
+        const r0 = Math.floor(a / n), c0 = a % n, r1 = Math.floor(b / n), c1 = b % n, dr = Math.sign(r1 - r0), dc = Math.sign(c1 - c0);
+        const len = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0));
+        if (!(r0 === r1 || c0 === c1 || Math.abs(r1 - r0) === Math.abs(c1 - c0))) return null;
+        return [...Array(len + 1).keys()].map(k => (r0 + dr * k) * n + c0 + dc * k);
+      };
+      const paint = () => cells.forEach((c, i) => { c.classList.toggle('sel', sel.includes(i)); c.classList.toggle('found', foundCells.has(i)); });
+      const cellAt = e => { const el = document.elementFromPoint(e.clientX, e.clientY); const c = el && el.closest && el.closest('.ml-cell'); return c && board.contains(c) ? Number(c.dataset.i) : null; };
+      board.addEventListener('pointerdown', e => { const i = cellAt(e); if (i == null || solved) return; e.preventDefault(); start = i; sel = [i]; paint(); });
+      board.addEventListener('pointermove', e => { if (start == null) return; e.preventDefault(); const i = cellAt(e); if (i == null) return; const l = line(start, i); if (l) { sel = l; paint(); } });
+      const up = () => {
+        if (start == null || !board.isConnected) return;
+        const s1 = sel.map(i => grid[i]).join(''), r = [...s1].reverse().join('');
+        const w = words.find(x => !found.has(x) && (x === s1 || x === r));
+        if (w) { found.add(w); sel.forEach(i => foundCells.add(i)); paintList();
+          if (found.size === words.length && !solved) { solved = true; setTimeout(() => { gi++; gi < grids.length ? draw() : done({}); }, 500); } }
+        start = null; sel = []; paint();
+      };
+      window.addEventListener('pointerup', up);
+      paintList();
+      box.replaceChildren(h('div', { class: 'st-status' }, `Grille ${gi + 1} / ${grids.length} · ${words.length} mots à trouver`), h('div', { class: 'ml-wrap' }, board, list));
     };
-    const paint = () => cells.forEach((c, i) => { c.classList.toggle('sel', sel.includes(i)); c.classList.toggle('found', foundCells.has(i)); });
-    const cellAt = e => { const el = document.elementFromPoint(e.clientX, e.clientY); const c = el && el.closest && el.closest('.ml-cell'); return c && board.contains(c) ? Number(c.dataset.i) : null; };
-    board.addEventListener('pointerdown', e => { const i = cellAt(e); if (i == null) return; e.preventDefault(); start = i; sel = [i]; paint(); });
-    board.addEventListener('pointermove', e => { if (start == null) return; e.preventDefault(); const i = cellAt(e); if (i == null) return; const l = line(start, i); if (l) { sel = l; paint(); } });
-    window.addEventListener('pointerup', () => {
-      if (start == null) return;
-      const s = sel.map(i => grid[i]).join(''), r = [...s].reverse().join('');
-      const w = words.find(x => !found.has(x) && (x === s || x === r));
-      if (w) { found.add(w); sel.forEach(i => foundCells.add(i)); paintList(); if (found.size === words.length) setTimeout(() => done({}), 400); }
-      start = null; sel = []; paint();
-    });
-    paintList();
-    box.append(h('div', { class: 'st-status' }, `${words.length} mots à trouver`), h('div', { class: 'ml-wrap' }, board, list));
+    draw();
     return box;
   }
 
@@ -534,7 +555,8 @@
       { key: 'bonus_s', label: 'Bonus si toute la tribu choisit « Aléatoire »', kind: 'select', options: [['30', '30 secondes'], ['60', '60 secondes'], ['0', 'pas de bonus']] },
       { key: 'symbols', label: 'Les 5 symboles du coffre (séparés par des espaces)', kind: 'text', value: '🔥 🌊 🗿 🌙 ⚡' },
       { key: 'mot_words', label: 'Mot mystère : réserve d’au moins 6 mots séparés par des virgules (vide = 12 mots au hasard). Il faut en trouver 3.', kind: 'text' },
-      { key: 'meles_words', label: 'Mots mêlés : mots à cacher, séparés par des virgules (un mot contenu dans un autre est retiré)', kind: 'text', value: DEFAULT_MELES },
+      { key: 'meles_words', label: 'Mots mêlés, grille 1 : mots à cacher, séparés par des virgules (un mot contenu dans un autre est retiré)', kind: 'text', value: DEFAULT_MELES },
+      { key: 'meles_words2', label: 'Mots mêlés, grille 2', kind: 'text', value: DEFAULT_MELES2 },
       { key: 'gen', label: '', kind: 'hidden' },
     ],
     async prepare(c) {
@@ -544,14 +566,14 @@
     },
     validate(c) { if (!c.stations || !c.chest) return 'Grilles manquantes : clique sur « Générer les grilles ».'; },
     // Épreuves générées avant : 4 grilles du Fil, réserve de mots, memory de 15 paires
-    needsUpgrade: c => !!(c.stations && ((/\bESPOIR\b/i.test(c.meles_words || '') && /DESESPOIR/i.test(c.meles_words || '')) ||c.stations.meles.words.some(w => c.stations.meles.words.some(o => o !== w && (o.includes(w) || o.includes([...w].reverse().join(''))))) || c.stations.fil.grids.length < 4 || c.stations.mot.words.length < 6 || c.stations.memory.cards.length < 48 || !c.stations.sudoku.easy)),
+    needsUpgrade: c => !!(c.stations && ((/\bESPOIR\b/i.test(c.meles_words || '') && /DESESPOIR/i.test(c.meles_words || '')) || !c.stations.meles.grids || c.stations.fil.grids.length < 4 || c.stations.mot.words.length < 6 || c.stations.memory.cards.length < 48 || !c.stations.sudoku.easy)),
     publicConfig: c => ({
       minutes: Number(c.minutes) || 20, lock_s: Number(c.lock_s) || 10, bonus_s: Number(c.bonus_s) || 0,
       stations: {
         fil: { grids: c.stations.fil.grids.map(g => ({ n: g.n, nums: g.nums, walls: g.walls })) },
         sudoku: { puzzles: c.stations.sudoku.puzzles },
         mot: { lens: c.stations.mot.words.map(w => w.length), first: c.stations.mot.words.map(w => w[0]), tries: c.stations.mot.tries || 6, need: c.stations.mot.need || 3 },
-        meles: { n: c.stations.meles.n, grid: c.stations.meles.grid, words: c.stations.meles.words },
+        meles: { grids: c.stations.meles.grids.map(g => ({ n: g.n, grid: g.grid, words: g.words })) },
         memory: { cards: c.stations.memory.cards },
       },
       chest: { symbols: c.chest.display },
@@ -580,7 +602,7 @@
     return h('div', { class: 'st-sum' },
       h('p', {}, h('b', {}, 'Code du coffre : '), g.chest.order.join(' ')),
       h('ul', {}, STATIONS.map(st => h('li', {}, `${st.icon} ${st.name} → `, h('i', {}, g.chest.clues[st.key])))),
-      h('p', { class: 'small muted' }, `Mot mystère (3 à trouver) : ${g.stations.mot.words.join(', ')} · Mots mêlés : ${g.stations.meles.words.length} mots · Sudoku : 2 grilles · Le Fil : ${g.stations.fil.grids.map(x => x.n + '×' + x.n).join(', ')} · Memory : ${g.stations.memory.cards.length} cartes`));
+      h('p', { class: 'small muted' }, `Mot mystère (3 à trouver) : ${g.stations.mot.words.join(', ')} · Mots mêlés : ${(g.stations.meles.grids || [g.stations.meles]).map(x => x.words.length).join(' + ')} mots · Sudoku : 2 grilles · Le Fil : ${g.stations.fil.grids.map(x => x.n + '×' + x.n).join(', ')} · Memory : ${g.stations.memory.cards.length} cartes`));
   }
   window.SPEED_STRATEGE = { STATIONS };
 })();
