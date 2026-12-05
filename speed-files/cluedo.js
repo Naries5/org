@@ -29,10 +29,10 @@
     let s = null, alive = true, seen = false, sig = '', saving = false;
     let pick = { s: '', w: '', r: '' };
 
-    // Mode test (admin) : une partie simulée à 6 joueurs, la solution peut être affichée
+    // Mode test (admin) : une partie simulée à 7 joueurs (comme au F7), la solution peut être affichée
     if (test) {
       const full = (ctx && ctx.full) || {};
-      const n = 6;
+      const n = 7;
       const ss = shuffle(full.suspects || SUSPECTS).slice(0, n + 1), ww = shuffle(full.weapons || WEAPONS).slice(0, n + 1), rr = shuffle(full.rooms || ROOMS).slice(0, n + 1);
       s = { phase: 'running', test: true, deck: { s: ss.slice().sort(), w: ww.slice().sort(), r: rr.slice().sort() }, hand: { s: ss[1], w: ww[1], r: rr[1] },
         solution: { s: ss[0], w: ww[0], r: rr[0] }, others: Array.from({ length: n - 1 }, (_, i) => ({ s: ss[i + 2], w: ww[i + 2], r: rr[i + 2] })),
