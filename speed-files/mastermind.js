@@ -88,11 +88,14 @@
   }
 
   let PAL = PALETTES[10];   // palette de l'épreuve affichée (valeur du code -> couleur)
-  const peg = (v, cls) => { const k = PAL[v]; return h('span', { class: 'mm-peg' + (cls ? ' ' + cls : '') + (k === 2 || k === 9 ? ' light' : ''), style: `background:${COLORS[k][0]}`, title: COLORS[k][1] }, h('i', {}, String(v + 1))); };
+  const peg = (v, cls) => { const k = PAL[v]; return h('span', { class: 'mm-peg' + (cls ? ' ' + cls : '') + (k === 2 || k === 9 ? ' light' : ''), style: `background:${COLORS[k][0]}`, title: COLORS[k][1] }); };
   const usePal = n => { PAL = PALETTES[n] || PALETTES[10]; };
-  const fbEl = a => h('span', { class: 'mm-fb' },
-    h('span', { class: 'mm-fbn' }, h('b', { class: 'mm-dot black' }), `${a.b} bien placée${a.b > 1 ? 's' : ''}`),
-    h('span', { class: 'mm-fbn' }, h('b', { class: 'mm-dot white' }), `${a.w} mal placée${a.w > 1 ? 's' : ''}`));
+  // Résultat d'une tentative : une boule noire par pion bien placé, une blanche par pion mal placé
+  const fbEl = a => h('span', { class: 'mm-fb', title: `${a.b} bien placée(s), ${a.w} mal placée(s)` },
+    [...Array(a.b)].map(() => h('b', { class: 'mm-dot black' })), [...Array(a.w)].map(() => h('b', { class: 'mm-dot white' })));
+  const legend = () => h('div', { class: 'mm-legend' },
+    h('span', {}, h('b', { class: 'mm-dot black' }), ' bonne couleur, bien placée'),
+    h('span', {}, h('b', { class: 'mm-dot white' }), ' bonne couleur, mal placée'));
 
   function render(root, cfg, submit, memo, ctx) {
     const L = cfg.length || 10, attempts = cfg.attempts || [], C = cfg.colors || 10;
@@ -141,9 +144,7 @@
       else if (msg.textContent.startsWith('Mauvaise réponse : attends')) { msg.textContent = 'Tu peux réessayer.'; msg.className = 'wg-msg'; }
       btn.disabled = answer.some(x => x == null) || left > 0;
     }, 300);
-    box.append(
-      h('p', { class: 'muted' }, `Le code fait ${L} pions, avec ${C} couleurs possibles${cfg.repeats ? ' (une couleur peut revenir plusieurs fois)' : ' (toutes différentes)'}. Voici des tentatives déjà faites et leurs résultats : déduis le code exact, les ${L} pions parfaitement alignés.`),
-      board,
+    box.append(legend(), board,
       h('div', { class: 'stage-label' }, 'Ta réponse'), slots, pal,
       h('div', { class: 'actions', style: 'justify-content:center' }, btn), msg,
       h('div', { class: 'actions', style: 'justify-content:center' }, h('button', { class: 'link', onclick: () => { if (confirm('Abandonner ? Tu seras classé(e) après ceux qui ont trouvé.')) submit({ code: null, wrong }); } }, 'Abandonner')));
@@ -200,7 +201,7 @@
     usePal(g.colors || 10);
     return h('div', { class: 'mm-sum' },
       h('p', {}, h('b', {}, 'Code secret : '), h('span', { class: 'mm-pegs' }, g.secret.map(k => peg(k)))),
-      h('p', { class: 'small muted' }, `${g.secret.length} pions, ${g.colors || 10} couleurs${g.diff ? ' · difficulté ' + g.diff : ''} · ${g.attempts.length} tentatives données ; avec elles, une seule réponse est possible.`),
+      h('p', { class: 'small muted' }, `${g.secret.length} pions, ${g.colors || 10} couleurs${g.diff ? ' · difficulté ' + g.diff : ''} · ${g.attempts.length} tentatives données ; avec elles, une seule réponse est possible.`), legend(),
       h('div', { class: 'mm-board small' }, g.attempts.map((a, i) => h('div', { class: 'mm-row' }, h('span', { class: 'mm-n' }, String(i + 1)), h('span', { class: 'mm-pegs' }, a.g.map(k => peg(k))), fbEl(a)))));
   }
   window.SPEED_MM = { feedback, allCodes, generate, withExtras };
