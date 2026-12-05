@@ -38,6 +38,14 @@
   const fmtVol = n => n >= 1e6 ? (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' M' : n >= 1e3 ? Math.round(n / 1e3).toLocaleString('fr-FR') + ' k' : String(n);
 
   // Champs communs à toutes les épreuves : affichés sur l'écran d'accueil, avant « Débuter l'épreuve ».
+  // Réglages fixés pour la speed Danganronpa (cachés dans le formulaire, valeurs par défaut)
+  window.SPEED_FIXED = {
+    plus_recherche: ['question', 'goal', 'mode', 'reveal'],
+    grille_mots: ['size', 'minutes'],
+    pedantix: ['minutes', 'small'],
+    stratege: ['minutes', 'lock_s', 'bonus_s', 'symbols', 'mot_words', 'meles_words', 'meles_words2'],
+    mastermind: ['difficulty', 'length', 'colors', 'repeats', 'lock_s'],
+  };
   window.SPEED_COMMON_FIELDS = [
     { key: 'rules', label: 'Règles affichées avant de commencer (facultatif)', kind: 'textarea' },
     { key: 'video', label: 'Vidéo d’explication : lien YouTube ou fichier .mp4 (facultatif, ajoutable plus tard)', kind: 'text' },
@@ -305,6 +313,14 @@
       ],
       // La grille est fixée à l'avance par l'admin (bouton « Tirer une grille » ou saisie) ; ici on la met juste en forme.
       prepare(c) { if (gridOf(c)) c.grid = fmtGrid(gridOf(c)); },
+      // Tirage automatique d'une bonne grille (préparation de la speed en un clic)
+      async autoGenerate(c) {
+        if (gridOf(c)) return;
+        const dict = await window.SPEED_DICT.load(), n = Number(c.size) || 4;
+        let best = null, bestN = -1;
+        for (let k = 0; k < 40; k++) { const g = randomGrid(n), f = allWords(g, dict).length; if (f > bestN) { best = g; bestN = f; } }
+        c.grid = fmtGrid(best);
+      },
       // Outils du formulaire admin : tirage d'une grille et liste de tous les mots possibles
       adminForm(root) {
         const gridIn = root.querySelector('#f-grid'), sizeIn = root.querySelector('#f-size');

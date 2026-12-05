@@ -735,7 +735,17 @@ function renderTypeFields(values) {
   const type = TYPES[$('#t-type').value];
   const v = values || {};
   const fields = [...(type ? type.fields : []), ...(window.SPEED_COMMON_FIELDS || [])];
+  // Pour la speed Danganronpa, les réglages sont fixés : on les garde (valeurs par défaut) mais on ne les montre pas
+  const hide = new Set((window.SPEED_FIXED || {})[$('#t-type').value] || []);
   $('#t-fields').replaceChildren(...fields.map(f => {
+    const el = fieldEl(f, v);
+    if (hide.has(f.key)) el.hidden = true;
+    return el;
+  }));
+  if (type && type.adminForm) type.adminForm($('#t-fields'));
+}
+function fieldEl(f, v) {
+  {
     const id = 'f-' + f.key;
     const val = v[f.key] !== undefined ? v[f.key] : f.value;
     if (f.kind === 'check') return h('label', { class: 'check' }, h('input', { type: 'checkbox', id, 'data-key': f.key, 'data-kind': f.kind, checked: !!val }), f.label);
@@ -744,7 +754,6 @@ function renderTypeFields(values) {
       : f.kind === 'select' ? h('select', { id, 'data-key': f.key, 'data-kind': f.kind }, f.options.map(([o, l]) => h('option', { value: o, selected: o === val }, l)))
       : h('textarea', { id, 'data-key': f.key, 'data-kind': f.kind, rows: f.kind === 'lines' ? '10' : '3' }, Array.isArray(val) ? val.join('\n') : (val || ''));
     return h('div', {}, h('label', { for: id }, f.label), input);
-  }));
-  if (type && type.adminForm) type.adminForm($('#t-fields'));
+  }
 }
 boot().catch(e => gate('Erreur : ' + e.message));

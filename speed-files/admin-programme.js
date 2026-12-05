@@ -40,7 +40,7 @@ function renderProgramme() {
   $('#prog-list').replaceChildren(h('section', { class: 'card' },
     h('div', { class: 'card-title' }, h('span', {}, `Programme · ${ev().title || ''}`), h('span', { class: 'muted', style: 'text-transform:none;letter-spacing:0' }, 'Les joueurs ne voient ni le tour ni le thème')),
     h('div', { class: 'prog-table' }, tours().map(row)),
-    h('div', { class: 'actions' }, h('button', { onclick: addTour }, '+ Ajouter un tour'), h('button', { class: 'link', onclick: () => showTab('epreuves') }, 'Gérer les épreuves →'))));
+    h('div', { class: 'actions' }, drButton(), h('button', { onclick: addTour }, '+ Ajouter un tour'), h('button', { class: 'link', onclick: () => showTab('epreuves') }, 'Gérer les épreuves →'))));
 }
 
 async function saveTours(rows) {
@@ -113,3 +113,69 @@ $('#pe-del-tour').addEventListener('click', async () => {
   const ok = await act(() => saveTours(tours().filter(x => x.n !== edit.n)), `Retirer le tour ${t.label || t.n} du programme ?`);
   if (ok) showProgView('list');
 });
+
+// ---------- Speed Danganronpa : ses épreuves attitrées, en un clic ----------
+// Pour chaque tour : l'épreuve de la bibliothèque déjà existante de ce type (sinon elle est créée avec son contenu définitif).
+const DR_PAIRS = [
+  'Espoir ; Desespoir ; Desespoir', 'Pourquoi je suis con ? ; Pourquoi je suis moche ? ; Pourquoi je suis moche ?', 'Caca Bleu ; Caca Vert ; Caca Bleu',
+  'Minecraft ; Fortnite ; Fortnite', 'Gauche ; Droite ; Droite', 'Lune ; Soleil ; Lune', 'Kebab ; Tacos ; Kebab', 'Été ; Hiver ; Hiver',
+  'Comment se faire des amis ? ; Comment trouver l\'amour ? ; Comment trouver l\'amour ?', 'Comment faire du riz ? ; Comment faire des pâtes ? ; Comment faire des pâtes ?',
+  'Squeezie ; Gabriel Attal ; Squeezie', 'Danganronpa ; Ace Attorney ; Ace Attorney', 'Noir ; Blanc ; Noir', 'Tinder ; Basic Fit ; Tinder', 'Argent ; Livre ; Argent',
+];
+const DR_PLAN = [
+  { tour: 'F16 - F15', type: 'plus_recherche', title: 'La Recherche Ultime', config: { pairs: DR_PAIRS } },
+  { tour: 'F10', type: 'stratege', title: 'Le Stratège Ultime', config: {} },
+  { tour: 'F9', type: 'pedantix', title: 'Le ??? Ultime', config: null },          // texte collé par Naries : on ne le crée pas ici
+  { tour: 'F8', type: 'grille_mots', title: 'L’Encyclopédiste Ultime', config: {} },
+  { tour: 'F3', type: 'mastermind', title: 'Le Mastermind', config: {} },
+];
+const normLabel = l => String(l || '').replace(/\s+/g, '').replace(/[–—]/g, '-').toUpperCase();
+const defaultsOf = type => Object.fromEntries([...type.fields, ...(window.SPEED_COMMON_FIELDS || [])].map(f =>
+  [f.key, f.value !== undefined ? f.value : f.kind === 'select' ? f.options[0][0] : f.kind === 'check' ? false : f.kind === 'lines' ? [] : '']));
+
+async function setupDanganronpa() {
+  const lib = await must(sb.from('speed_library').select('*').order('updated_at', { ascending: false }));
+  const report = [];
+  const rows = tours().map(t => ({ ...t }));
+  for (const spec of DR_PLAN) {
+    const type = TYPES[spec.type];
+    // 1. L'épreuve de la bibliothèque : même titre de préférence, sinon la plus récente de ce type
+    const same = lib.filter(l => l.type === spec.type);
+    let l = same.find(x => x.title === spec.title) || same[0];
+    if (!l && spec.config) {
+      flash(`Création : ${spec.title}…`);
+      const config = { ...defaultsOf(type), ...spec.config };
+      if (type.autoGenerate) await type.autoGenerate(config);
+      if (type.prepare) await type.prepare(config);
+      const msg = type.validate ? type.validate(config) : null;
+      if (msg) throw new Error(`${spec.title} : ${msg}`);
+      l = await must(sb.from('speed_library').insert({ title: spec.title, type: spec.type, config, public_config: { ...type.publicConfig(config), rules: config.rules || '', video: config.video || '' } }).select().single());
+    }
+    const t = rows.find(x => normLabel(x.label) === normLabel(spec.tour));
+    if (!l) { report.push(`${spec.tour} : pas d’épreuve « ${type.short} » dans la bibliothèque`); continue; }
+    if (!t) { report.push(`${spec.tour} : tour introuvable dans le programme`); continue; }
+    // 2. Sa copie dans cette speed, placée sur le tour (sauf si l'épreuve du tour a déjà été lancée)
+    const cur = t.trial_id && state.trials.find(x => x.id === t.trial_id);
+    if (cur && cur.library_id === l.id) { report.push(`${spec.tour} : ${l.title} ✓`); continue; }
+    if (cur && cur.status !== 'draft') { report.push(`${spec.tour} : épreuve déjà lancée, pas touchée`); continue; }
+    const copy = await must(sb.from('speed_trials').insert({ event_id: eventId, title: l.title, type: l.type, config: l.config, public_config: l.public_config, library_id: l.id }).select().single());
+    t.trial_id = copy.id;
+    if (cur && cur.status === 'draft' && cur.library_id) await must(sb.from('speed_trials').delete().eq('id', cur.id));
+    report.push(`${spec.tour} : ${l.title} ✓`);
+  }
+  await saveTours(rows);
+  await load();
+  return report;
+}
+
+function drButton() {
+  return h('button', { class: 'accent', onclick: async e => {
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Préparation…';
+    try {
+      const report = await setupDanganronpa();
+      showErr(null);
+      $('#prog-list').prepend(h('section', { class: 'card' }, h('div', { class: 'card-title' }, 'Speed Danganronpa préparée'), h('ul', {}, report.map(r => h('li', {}, r)))));
+    } catch (err) { showErr(err); }
+    finally { btn.disabled = false; btn.textContent = '🐻 Préparer les épreuves Danganronpa'; }
+  } }, '🐻 Préparer les épreuves Danganronpa');
+}
