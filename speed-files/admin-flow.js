@@ -254,6 +254,7 @@ function flowTrial() {
   const vt = live ? null : (pt && pt.status === 'draft' ? pt : null) || drafts[0];
   if (vt) out.push(videoCard(vt));
   if (current && TYPES[current.type] && TYPES[current.type].team && current.status === 'live') out.push(stCard(current));
+  if (current && current.type === 'chrono' && current.status === 'live') out.push(chCard(current));
   if (current) out.push(trialCard(current, { live: true }));
   // Choix manuel d'une épreuve seulement si aucune n'est prévue pour ce tour dans le Programme
   if (!live && drafts.length && !(pt && pt.status === 'draft') && !current) {
@@ -315,6 +316,32 @@ function stCard(t) {
           tm.phase === 'camp' ? 'Lancer la répartition sans attendre que tout le monde soit prêt ?' : 'Terminer la répartition maintenant (les autres seront placés au hasard) ?') },
           tm.phase === 'camp' ? 'Passer à la répartition' : 'Terminer la répartition')) : null);
     })));
+}
+
+// Le maître du temps en direct : lancer la partie, voir le chrono caché, passer ou retirer un joueur
+function chCard(t) {
+  const c = (state.ch || []).find(x => x.trial_id === t.id);
+  const name = id => (state.players.find(p => p.id === id) || {}).name || '?';
+  const go = (action, msg) => act(() => must(sb.rpc('speed_ch_admin', { p_trial: t.id, p_action: action })), msg);
+  if (!c) return h('section', { class: 'card' }, h('div', { class: 'card-title' }, 'Le maître du temps'),
+    h('p', { class: 'muted' }, 'Quand les joueurs sont prêts (ils ont ouvert l’épreuve), lance la partie : l’ordre est tiré au hasard.'),
+    h('div', { class: 'actions' }, h('button', { class: 'accent', onclick: () => go('start') }, '▶ Commencer la partie')));
+  const cur = (c.order || [])[c.turn];
+  const timer = h('strong', { class: 'ch-admin-timer' });
+  const paint = () => {
+    const run = c.phase === 'running' && c.started_at ? Date.now() - ts(c.started_at) : 0;
+    timer.textContent = ((c.total_ms + Math.max(0, run)) / 1000).toFixed(1).replace('.', ',') + ' s';
+  };
+  paint();
+  if (c.phase === 'running') { const iv = setInterval(() => { if (!timer.isConnected) return clearInterval(iv); paint(); }, 100); }
+  return h('section', { class: 'card' }, h('div', { class: 'card-title' }, `Le maître du temps · manche ${c.round}`),
+    c.phase === 'done' ? h('p', {}, `🏆 Vainqueur : ${name(c.winner)}`) : [
+      h('p', {}, 'Chrono caché (toi seul le vois) : ', timer, c.phase === 'running' ? ` · ${name(cur)} l’a lancé` : ` · au tour de ${name(cur)}`),
+      h('div', { class: 'ch-order' }, (c.order || []).map(id => h('span', { class: 'ch-p' + (id === cur ? ' cur' : '') }, name(id)))),
+      h('div', { class: 'actions' },
+        h('button', { onclick: () => go('skip', `Passer le tour de ${name(cur)} ?`) }, `Passer le tour de ${name(cur)}`),
+        h('button', { class: 'danger', onclick: () => go('out', `Retirer ${name(cur)} de l’épreuve ?`) }, `Retirer ${name(cur)}`))],
+    (c.out || []).length ? h('p', { class: 'small muted' }, 'Éliminés : ' + c.out.map(o => `${name(o.id)}${o.ms ? ' (' + (o.ms / 1000).toFixed(1).replace('.', ',') + ' s)' : ''}`).join(', ')) : null);
 }
 
 function flowImmunity() {

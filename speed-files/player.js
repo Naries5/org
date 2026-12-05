@@ -250,7 +250,7 @@ function trialIntro(t, video) {
   if (needsDict) window.SPEED_DICT.load().catch(() => {});  // préchargé pendant la lecture des règles
   const err = h('p', { class: 'error' });
   const btn = h('button', { class: 'accent start-btn', onclick: async () => {
-    if (!(type && type.team) && !confirm('Prêt(e) ? Le chrono démarre dès maintenant.')) return;
+    if (!(type && (type.team || type.live)) && !confirm('Prêt(e) ? Le chrono démarre dès maintenant.')) return;
     btn.disabled = true; err.textContent = '';
     try {
       if (needsDict) { btn.textContent = 'Chargement…'; await window.SPEED_DICT.load(); }
@@ -262,7 +262,7 @@ function trialIntro(t, video) {
     h('h2', { class: 'panel-title' }, t.title),
     video ? videoEmbed(video) : null,
     c.rules ? h('p', { class: 'intro-rules' }, c.rules) : null,
-    h('p', { class: 'muted small', style: 'text-align:center' }, type && type.team ? 'Tu vas rejoindre le camp de base de ta tribu.' : c.minutes ? `Tu as ${c.minutes} minutes à partir de ton clic. Le meilleur score gagne.` : 'Le chrono démarre quand tu cliques. En cas d’égalité, le plus rapide gagne.'),
+    h('p', { class: 'muted small', style: 'text-align:center' }, type && type.intro ? type.intro : type && type.team ? 'Tu vas rejoindre le camp de base de ta tribu.' : c.minutes ? `Tu as ${c.minutes} minutes à partir de ton clic. Le meilleur score gagne.` : 'Le chrono démarre quand tu cliques. En cas d’égalité, le plus rapide gagne.'),
     h('div', { style: 'text-align:center' }, btn), err);
 }
 

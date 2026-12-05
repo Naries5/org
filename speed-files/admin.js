@@ -171,7 +171,9 @@ async function load() {
   }
   const played = trials.filter(t => t.status !== 'draft').map(t => t.id);
   const away = played.length ? await sb.from('speed_away').select('*').in('trial_id', played).then(r => r.error ? [] : r.data) : [];
-  state = { players, trials, subs, chars, votes, library, usage, st, away };
+  const chIds = trials.filter(t => t.status !== 'draft' && t.type === 'chrono').map(t => t.id);
+  const ch = chIds.length ? await sb.from('speed_ch').select('*').in('trial_id', chIds).then(r => r.error ? [] : r.data) : [];
+  state = { players, trials, subs, chars, votes, library, usage, st, away, ch };
   // Classements publiés avant l'ajout du score et des erreurs : on les complète une fois.
   const old = trials.filter(t => t.status === 'published' && Array.isArray(t.results) && t.results.some(r => r.submitted && !('detail' in r)));
   if (old.length && !load.upgrading) {
@@ -209,6 +211,7 @@ async function load() {
 function ranking(t) {
   const type = TYPES[t.type];
   if (type && type.team) return teamRanking(t);
+  if (t.type === 'chrono') return chronoRanking(t);
   const rows = (t.participants || []).map(pid => {
     const p = state.players.find(x => x.id === pid) || { id: pid, name: '(supprimé)', character: '', status: 'eliminated', photo_v: 0 };
     const s = state.subs.find(x => x.trial_id === t.id && x.player_id === pid);
@@ -241,6 +244,21 @@ function teamRanking(t) {
         detail: tm.ms != null ? `Coffre ouvert en ${formatTime(tm.ms)}${tm.bonus ? ' (bonus déduit)' : ''}` : `${tm.clues} indice${tm.clues > 1 ? 's' : ''}`, mistakes: null });
     }
   });
+  return rows;
+}
+
+// Le maître du temps : le vainqueur, puis les éliminés du dernier au premier sorti
+function chronoRanking(t) {
+  const c = (state.ch || []).find(x => x.trial_id === t.id);
+  const players = (t.participants || []).map(id => state.players.find(p => p.id === id)).filter(Boolean);
+  if (!c) return players.map(p => ({ player: p, team: null, submitted: false, answer: null, rank: null, score: 0, detail: '', timeMs: null, mistakes: null }));
+  const out = (c.out || []).slice().reverse();
+  const rows = [];
+  const push = (p, rank, detail) => rows.push({ player: p, team: null, submitted: true, answer: null, rank, of: players.length, score: players.length - rank, detail, timeMs: null, mistakes: null });
+  if (c.winner) { const w = players.find(p => p.id === c.winner); if (w) push(w, 1, 'Vainqueur'); }
+  else for (const id of c.alive || []) { const p = players.find(x => x.id === id); if (p) push(p, null, 'encore en jeu'); }
+  out.forEach((o, i) => { const p = players.find(x => x.id === o.id); if (p) push(p, (c.winner ? 2 : (c.alive || []).length + 1) + i,
+    o.reason === 'out' ? `Retiré(e), manche ${o.round}` : `A sauté à ${(o.ms / 1000).toFixed(1).replace('.', ',')} s (manche ${o.round})`); });
   return rows;
 }
 

@@ -853,3 +853,24 @@ button.shield.on { filter: none; opacity: 1; }
 body.no-select .panel { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 body.no-select .panel input, body.no-select .panel textarea { -webkit-user-select: text; user-select: text; }
 .away { color: #e5534b; font-weight: 700; white-space: nowrap; }
+
+/* Le maître du temps */
+.ch { text-align: center; }
+.ch-round { font-family: var(--display); font-size: 20px; margin-bottom: 10px; }
+.ch-order { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 8px 0 14px; }
+.ch-p { padding: 6px 12px; border-radius: 99px; background: rgba(0,0,0,.06); font-weight: 600; }
+.ch-p.cur { background: #e0177c; color: #fff; }
+.ch-p.me { outline: 2px solid #1b1830; }
+.ch-turn { font-size: 22px; font-weight: 700; margin: 18px 0; }
+.ch-big { font-size: 26px; padding: 26px 48px; border-radius: 18px; background: #1b1830; color: #fff; border: 0; }
+.ch-big.stop { background: #e0177c; animation: chpulse 1s infinite; }
+@keyframes chpulse { 50% { transform: scale(1.04); } }
+.ch-last { font-weight: 600; }
+.ch-last.bust { color: #c0392b; }
+.ch-out { margin-top: 22px; text-align: left; max-width: 360px; margin-left: auto; margin-right: auto; }
+.ch-log { margin-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+.admin .ch-p { background: rgba(255,255,255,.08); }
+.admin .ch-p.cur { background: #e0177c; }
+.ch-admin-timer { font-size: 20px; color: #ff6fb5; font-variant-numeric: tabular-nums; }
+.admin .test-panel .ch-big { background: #1b1830; color: #fff; }
+.admin .test-panel .ch-big.stop { background: #e0177c; }
