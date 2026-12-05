@@ -70,6 +70,22 @@
     if (candCount() !== 1) return generate(L, C, repeats);
     return { secret, attempts };
   }
+  // Difficulté : tentatives en plus du minimum, « parlantes » (proches du code : beaucoup de bien placées), mêlées aux autres
+  const EXTRA = { facile: { n: 7, k: [2, 4] }, moyen: { n: 5, k: [3, 5] }, difficile: { n: 0, k: [0, 0] } };
+  function withExtras(g, L, C, diff) {
+    const e = EXTRA[diff] || EXTRA.moyen, out = g.attempts.slice();
+    for (let tries = 0; out.length < g.attempts.length + e.n && tries < 500; tries++) {
+      const k = e.k[0] + rnd(e.k[1] - e.k[0] + 1), x = g.secret.slice();
+      const pos = []; while (pos.length < Math.min(k, L)) { const p = rnd(L); if (!pos.includes(p)) pos.push(p); }
+      for (const p of pos) { let v; do { v = rnd(C); } while (v === g.secret[p]); x[p] = v; }
+      if (out.some(a => a.g.join() === x.join())) continue;
+      const f = feedback(x, g.secret);
+      out.push({ g: x, b: f.b, w: f.w });
+    }
+    // Ordre mélangé pour que les tentatives « faciles » ne soient pas toutes à la fin
+    for (let i = out.length - 1; i > 0; i--) { const j = rnd(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+    return { secret: g.secret, attempts: out };
+  }
 
   let PAL = PALETTES[10];   // palette de l'épreuve affichée (valeur du code -> couleur)
   const peg = (v, cls) => { const k = PAL[v]; return h('span', { class: 'mm-peg' + (cls ? ' ' + cls : '') + (k === 2 || k === 9 ? ' light' : ''), style: `background:${COLORS[k][0]}`, title: COLORS[k][1] }, h('i', {}, String(v + 1))); };
@@ -138,7 +154,8 @@
     label: 'Mastermind (déduire le code à partir de tentatives déjà faites)',
     short: 'Mastermind',
     fields: [
-      { key: 'length', label: 'Nombre de pions dans le code', kind: 'select', options: [['10', '10'], ['8', '8'], ['6', '6'], ['5', '5'], ['4', '4']] },
+      { key: 'difficulty', label: 'Difficulté', kind: 'select', options: [['moyen', 'Moyen : environ 10 à 20 min'], ['facile', 'Facile : environ 5 à 10 min'], ['difficile', 'Difficile : 30 min et plus']] },
+      { key: 'length', label: 'Nombre de pions dans le code', kind: 'select', options: [['8', '8'], ['10', '10'], ['6', '6'], ['5', '5'], ['4', '4']] },
       { key: 'colors', label: 'Nombre de couleurs possibles', kind: 'select', options: [['5', '5'], ['4', '4'], ['6', '6'], ['8', '8'], ['10', '10']] },
       { key: 'repeats', label: 'Une couleur peut revenir plusieurs fois (toujours le cas s’il y a plus de pions que de couleurs)', kind: 'check', value: true },
       { key: 'lock_s', label: 'Attente après une mauvaise réponse', kind: 'select', options: [['30', '30 secondes'], ['15', '15 secondes'], ['60', '1 minute'], ['0', 'aucune']] },
@@ -146,13 +163,15 @@
     ],
     prepare(c) {
       let g = null; try { g = c.gen ? JSON.parse(c.gen) : null; } catch { g = null; }
-      const L = Number(c.length) || 10, C = Number(c.colors) || 5, rep = L > C || !!c.repeats;
-      if (!g || g.secret.length !== L || g.colors !== C || !!g.repeats !== rep) g = { ...generate(L, C, rep), colors: C, repeats: rep };
+      // Anciennes grilles (10 pions, sans difficulté) : passées à 8 pions, difficulté moyenne
+      if (!c.difficulty) { c.difficulty = 'moyen'; if (!c.length || String(c.length) === '10') c.length = '8'; }
+      const L = Number(c.length) || 8, C = Number(c.colors) || 5, rep = L > C || !!c.repeats, diff = c.difficulty;
+      if (!g || g.secret.length !== L || g.colors !== C || !!g.repeats !== rep || g.diff !== diff) g = { ...withExtras(generate(L, C, rep), L, C, diff), colors: C, repeats: rep, diff };
       c.secret = g.secret; c.attempts = g.attempts; c.colors_n = C; c.repeats = rep; c.gen = JSON.stringify(g);
     },
     validate: c => (!c.secret ? 'Clique sur « Générer une grille ».' : null),
     // Grilles faites avant le choix du nombre de couleurs : refaites en 10 pions / 5 couleurs
-    needsUpgrade: c => !!c.secret && !c.colors_n,
+    needsUpgrade: c => !!c.secret && (!c.colors_n || !c.difficulty),
     publicConfig: c => ({ length: c.secret.length, colors: c.colors_n || 10, repeats: !!c.repeats, attempts: c.attempts, lock_s: Number(c.lock_s) || 0 }),
     score(c, answer) {
       const ok = answer && Array.isArray(answer.code) && answer.code.join() === (c.secret || []).join();
@@ -167,10 +186,10 @@
       const show = () => { let g = null; try { g = JSON.parse(hidden.value || 'null'); } catch { g = null; }
         prev.replaceChildren(g ? summary(g) : h('p', { class: 'note' }, 'Pas encore de grille : clique sur « Générer une grille ».')); };
       const btn = h('button', { type: 'button', class: 'accent', onclick: () => {
-        const L = Number(root.querySelector('[data-key=length]').value) || 10, C = Number(root.querySelector('[data-key=colors]').value) || 5;
-        const rep = L > C || root.querySelector('[data-key=repeats]').checked;
+        const L = Number(root.querySelector('[data-key=length]').value) || 8, C = Number(root.querySelector('[data-key=colors]').value) || 5;
+        const rep = L > C || root.querySelector('[data-key=repeats]').checked, diff = root.querySelector('[data-key=difficulty]').value;
         btn.disabled = true; btn.textContent = 'Génération… (quelques secondes)';
-        setTimeout(() => { try { hidden.value = JSON.stringify({ ...generate(L, C, rep), colors: C, repeats: rep }); show(); } finally { btn.disabled = false; btn.textContent = '🎲 Générer une grille'; } }, 30);
+        setTimeout(() => { try { hidden.value = JSON.stringify({ ...withExtras(generate(L, C, rep), L, C, diff), colors: C, repeats: rep, diff }); show(); } finally { btn.disabled = false; btn.textContent = '🎲 Générer une grille'; } }, 30);
       } }, '🎲 Générer une grille');
       root.append(h('div', { class: 'actions' }, btn), prev);
       show();
@@ -181,8 +200,8 @@
     usePal(g.colors || 10);
     return h('div', { class: 'mm-sum' },
       h('p', {}, h('b', {}, 'Code secret : '), h('span', { class: 'mm-pegs' }, g.secret.map(k => peg(k)))),
-      h('p', { class: 'small muted' }, `${g.secret.length} pions, ${g.colors || 10} couleurs · ${g.attempts.length} tentatives données ; avec elles, une seule réponse est possible.`),
+      h('p', { class: 'small muted' }, `${g.secret.length} pions, ${g.colors || 10} couleurs${g.diff ? ' · difficulté ' + g.diff : ''} · ${g.attempts.length} tentatives données ; avec elles, une seule réponse est possible.`),
       h('div', { class: 'mm-board small' }, g.attempts.map((a, i) => h('div', { class: 'mm-row' }, h('span', { class: 'mm-n' }, String(i + 1)), h('span', { class: 'mm-pegs' }, a.g.map(k => peg(k))), fbEl(a)))));
   }
-  window.SPEED_MM = { feedback, allCodes, generate };
+  window.SPEED_MM = { feedback, allCodes, generate, withExtras };
 })();
