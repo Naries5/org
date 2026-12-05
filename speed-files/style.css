@@ -822,3 +822,25 @@ button.shield.on { filter: none; opacity: 1; }
 .mt-k.no { background: #a7b4ba; color: #6d7d84; border-color: #a7b4ba; }
 .admin .test-panel .mt-k { background: #fff; color: #24505f; }
 .admin .test-panel .mt-k.ok { background: #c4504d; color: #fff; } .admin .test-panel .mt-k.mis { background: #e0b84f; color: #4a3500; } .admin .test-panel .mt-k.no { background: #a7b4ba; color: #6d7d84; }
+
+/* Épreuve Mastermind */
+.mm-board { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 18px; }
+.mm-row { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,.04); flex-wrap: wrap; }
+.mm-n { width: 20px; color: #9a94a8; font-weight: 700; }
+.mm-pegs { display: inline-flex; gap: 6px; }
+.mm-peg { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); border: 1px solid rgba(0,0,0,.15); }
+.mm-peg i { font-style: normal; font-size: 11px; font-weight: 800; color: rgba(255,255,255,.9); text-shadow: 0 1px 1px rgba(0,0,0,.4); }
+.mm-board.small .mm-peg { width: 24px; height: 24px; }
+.mm-fb { display: inline-flex; gap: 14px; font-size: 14px; }
+.mm-fbn { display: inline-flex; align-items: center; gap: 5px; }
+.mm-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.mm-dot.black { background: #1b1830; } .mm-dot.white { background: #fff; border: 2px solid #1b1830; }
+.mm-answer { margin: 6px 0 12px; }
+.mm-slot { width: 46px; height: 46px; border-radius: 50%; border: 2px dashed #c9c2b3; background: #fff; padding: 0; display: grid; place-items: center; }
+.mm-slot.sel { border-color: #e0177c; border-style: solid; }
+.mm-slot .mm-peg { width: 38px; height: 38px; }
+.mm-pal { display: grid; grid-template-columns: repeat(5, minmax(0, 90px)); gap: 6px; }
+.mm-pc { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; background: #faf8f3; border: 1px solid #e4dfd3; border-radius: 10px; color: #1b1830; }
+.admin .test-panel .mm-pc, .admin .test-panel .mm-slot { background: #faf8f3; color: #1b1830; }
+.mm-sum p { margin: 6px 0; }
+.mm-peg.light i { color: #1b1830; text-shadow: none; }
