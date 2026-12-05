@@ -101,6 +101,7 @@ $('#lib-save').addEventListener('click', async () => {
     } else {
       await must(sb.from('speed_library').insert(row));
     }
+    if (typeof drAuto === 'function' && drAuto.done) drAuto.done.clear();   // une nouvelle épreuve peut aller directement sur son tour
     showErr(null); await load();
     flash('Épreuve enregistrée ✓');
     showLibView('list');

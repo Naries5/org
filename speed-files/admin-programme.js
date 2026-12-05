@@ -40,7 +40,7 @@ function renderProgramme() {
   $('#prog-list').replaceChildren(h('section', { class: 'card' },
     h('div', { class: 'card-title' }, h('span', {}, `Programme · ${ev().title || ''}`), h('span', { class: 'muted', style: 'text-transform:none;letter-spacing:0' }, 'Les joueurs ne voient ni le tour ni le thème')),
     h('div', { class: 'prog-table' }, tours().map(row)),
-    h('div', { class: 'actions' }, drButton(), h('button', { onclick: addTour }, '+ Ajouter un tour'), h('button', { class: 'link', onclick: () => showTab('epreuves') }, 'Gérer les épreuves →'))));
+    h('div', { class: 'actions' }, h('button', { onclick: addTour }, '+ Ajouter un tour'), h('button', { class: 'link', onclick: () => showTab('epreuves') }, 'Gérer les épreuves →'))));
 }
 
 async function saveTours(rows) {
@@ -137,6 +137,11 @@ async function setupDanganronpa() {
   const lib = await must(sb.from('speed_library').select('*').order('updated_at', { ascending: false }));
   const report = [];
   const rows = tours().map(t => ({ ...t }));
+  // Thèmes de ta saison (sauf ceux que tu as écrits toi-même)
+  for (const t of rows) {
+    const d = DEFAULT_TOURS.find(x => normLabel(x.label) === normLabel(t.label));
+    if (d && d.theme && (!t.theme || OLD_THEMES.includes(t.theme))) { t.theme = d.theme; if (!t.trial) t.trial = d.trial; }
+  }
   for (const spec of DR_PLAN) {
     const type = TYPES[spec.type];
     // 1. L'épreuve de la bibliothèque : même titre de préférence, sinon la plus récente de ce type
@@ -178,4 +183,27 @@ function drButton() {
     } catch (err) { showErr(err); }
     finally { btn.disabled = false; btn.textContent = '🐻 Préparer les épreuves Danganronpa'; }
   } }, '🐻 Préparer les épreuves Danganronpa');
+}
+
+// Mise en place automatique : à l'ouverture d'une speed, chaque tour prévu reçoit son épreuve, sans rien cliquer
+function drNeeded() {
+  const lib = state.library || [];
+  return DR_PLAN.some(spec => {
+    const t = tours().find(x => normLabel(x.label) === normLabel(spec.tour));
+    if (!t) return false;
+    const cur = t.trial_id && state.trials.find(x => x.id === t.trial_id);
+    if (cur && cur.status !== 'draft') return false;
+    const want = lib.filter(l => l.type === spec.type);
+    if (!want.length) return !!spec.config;                // à créer
+    return !cur || !want.some(l => l.id === cur.library_id) || cur.type !== spec.type;
+  }) || tours().some(t => OLD_THEMES.includes(t.theme));
+}
+async function drAuto() {
+  if (!eventId || state.library == null) return;
+  drAuto.done = drAuto.done || new Set();
+  if (drAuto.done.has(eventId)) return;
+  drAuto.done.add(eventId);
+  if (!drNeeded()) return;
+  try { await setupDanganronpa(); flash('Épreuves Danganronpa en place dans le programme ✓'); }
+  catch (e) { showErr(e); }
 }

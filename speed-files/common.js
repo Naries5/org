@@ -160,19 +160,21 @@ function formatLeft(ms) {
 
 // Programme par défaut (déroulé de la saison Danganronpa), modifiable dans l'admin.
 const DEFAULT_TOURS = [
-  { n: 1, block: 'V1', label: 'F16 - F15', theme: 'Le plus surprenant meurt', trial: 'Deviner ce qui est le MOINS recherché sur Google entre deux recherches.' },
-  { n: 2, block: 'V1', label: 'F14 - F13', theme: 'Un tueur en série s’est caché dans le groupe', trial: 'Un joueur est sélectionné pour être le tueur ; à chaque tour, il choisit un joueur qui « meurt » et ne gagnera pas l’immunité. Les autres doivent découvrir qui c’est pour l’arrêter.' },
-  { n: 3, block: 'V2', label: 'F12 - F11', theme: 'Double Meurtre', trial: '' },
-  { n: 4, block: 'V2', label: 'F10', theme: 'Meurtre du Mastodonte', trial: '' },
-  { n: 5, block: 'Merge', label: 'F9', theme: 'Le procès de classe', trial: '' },
-  { n: 6, block: 'Merge', label: 'F8', theme: 'Le Mobile de Monokuma', trial: '' },
-  { n: 7, block: 'Merge', label: 'F7', theme: 'La Salle Condamnée', trial: '' },
-  { n: 8, block: 'Merge', label: 'F6', theme: 'Ultime ???', trial: '' },
-  { n: 9, block: 'Merge', label: 'F5', theme: 'Un étudiant caché', trial: '' },
-  { n: 10, block: 'Merge', label: 'F4', theme: 'La vérité sur l’Académie', trial: '' },
-  { n: 11, block: 'Merge', label: 'F3', theme: 'Le Mastermind', trial: 'Un Mastermind avec des tentatives déjà faites ; le premier qui retrouve la combinaison gagne. 10 couleurs possibles.' },
-  { n: 12, block: 'FTC', label: 'F2 - F1', theme: 'FTC', trial: 'FTC' },
+  { n: 1, block: 'V1', label: 'F16 - F15', theme: 'Le Chercheur Ultime', trial: 'Deviner ce qui est le MOINS recherché sur Google entre deux recherches.' },
+  { n: 2, block: 'V1', label: 'F14 - F13', theme: '', trial: '' },
+  { n: 3, block: 'V2', label: 'F12 - F11', theme: '', trial: '' },
+  { n: 4, block: 'V2', label: 'F10', theme: 'Le Stratège Ultime', trial: 'Tribu contre tribu : 5 postes, 5 indices, un coffre.' },
+  { n: 5, block: 'Merge', label: 'F9', theme: 'Le ??? Ultime', trial: 'Pédantix, page « Peine de mort ».' },
+  { n: 6, block: 'Merge', label: 'F8', theme: 'L’Encyclopédiste Ultime', trial: 'Boggle.' },
+  { n: 7, block: 'Merge', label: 'F7', theme: 'Le Détective Ultime', trial: 'Cluedo : chaque joueur reçoit un perso, une arme et un lieu ; ceux qui ont 3/3 au bout de 10 minutes sont immunisés.' },
+  { n: 8, block: 'Merge', label: 'F6', theme: 'Le maître du temps Ultime', trial: 'Chronomètre caché à tour de rôle : ne pas dépasser 10 secondes.' },
+  { n: 9, block: 'Merge', label: 'F5', theme: '', trial: '' },
+  { n: 10, block: 'Merge', label: 'F4', theme: '', trial: '' },
+  { n: 11, block: 'Merge', label: 'F3', theme: 'Le Mastermind', trial: 'Mastermind avec des tentatives déjà faites ; le gagnant choisit avec qui il va en finale.' },
+  { n: 12, block: 'FTC', label: 'F2 - F1', theme: 'FTC', trial: 'FTC sur Discord' },
 ];
+// Anciens thèmes provisoires (remplacés automatiquement par ceux de DEFAULT_TOURS)
+const OLD_THEMES = ['Le plus surprenant meurt', 'Un tueur en série s’est caché dans le groupe', 'Double Meurtre', 'Meurtre du Mastodonte', 'Le procès de classe', 'Le Mobile de Monokuma', 'La Salle Condamnée', 'Ultime ???', 'Un étudiant caché', 'La vérité sur l’Académie'];
 
 // Étapes d'un tour : cast reveal et mélange au tour 1 ; mélange (swap) au premier tour d'un nouveau bloc d'équipes.
 function tourSteps(tours, n) {
@@ -194,7 +196,7 @@ function ts(iso) {
 
 // Mise à jour du site : les pages ouvertes se rechargent d'elles-mêmes quand une nouvelle version est en ligne.
 // (sauf pendant qu'un joueur écrit son bulletin ; côté admin, un bouton « Recharger » apparaît)
-const SPEED_VERSION = '41';
+const SPEED_VERSION = '42';
 setInterval(async () => {
   try {
     const v = (await (await fetch('/speed-files/version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();

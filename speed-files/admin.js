@@ -259,6 +259,7 @@ function render() {
   document.title = `F${f} · Admin speed`;
   if (typeof renderLibrary === 'function') renderLibrary();
   if (typeof renderProgramme === 'function') renderProgramme();
+  if (typeof drAuto === 'function') drAuto();
   renderPlayers();
   if (window.renderFlow) renderFlow();
 }
